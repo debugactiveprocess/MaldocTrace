@@ -85,8 +85,15 @@ func dumpPayloads(r *report.Report, dir string) ([]string, error) {
 			continue
 		}
 		id := fmt.Sprintf("artifact-%d", i+1)
-		items = append(items, item{id + ".bin", a.Raw, dumpEntry{
-			ID: id, Kind: "file written by the macro", OriginPath: a.Path, ReportSHA: a.SHA256,
+		ext, kind := ".bin", "file written by the macro"
+		if a.FileType == report.FileTypeVBASource {
+			ext, kind = ".txt", "VBA code written into a VBA project by the macro"
+			if a.Discovery == "decoded" {
+				kind = "VBA module decoded: its source as it ran, decrypted code in place"
+			}
+		}
+		items = append(items, item{id + ext, a.Raw, dumpEntry{
+			ID: id, Kind: kind, FileType: a.FileType, OriginPath: a.Path, ReportSHA: a.SHA256,
 		}})
 	}
 	if len(items) == 0 {

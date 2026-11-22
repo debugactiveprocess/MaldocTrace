@@ -262,9 +262,14 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 				fmt.Fprintf(&b, "  #%d %s [%s] → %s\n", e.ID, e.Type, loc, strings.Join(refs, ", "))
 				continue
 			}
+			if s := codeWriteSummary(e); s != "" {
+				fmt.Fprintf(&b, "  #%d %s [%s] %s\n", e.ID, e.Type, loc, s)
+				continue
+			}
 			fmt.Fprintf(&b, "  #%d %s [%s] %s\n", e.ID, e.Type, loc, printable(abbr(strings.Join(e.Resolved, " ")), valuePreview, "events"))
 		}
 	}
+	renderRevealedCode(&b, r.Decoded, r.Artifacts)
 	if len(r.Artifacts) > 0 {
 		fmt.Fprintf(&b, "\n-- Reconstructed and embedded files --\n")
 		for _, a := range r.Artifacts {
@@ -480,5 +485,86 @@ func renderChildren(b *strings.Builder, children []Child, pad string) {
 			fmt.Fprintf(b, "%s    %d indicator(s)\n", pad, len(r.Indicators))
 		}
 		renderChildren(b, r.Children, pad+"    ")
+	}
+}
+
+// codeWriteSummary describes a write into a VBA code module in one line
+// (the code itself is in the revealed-code section, the artifacts and JSON).
+func codeWriteSummary(e Event) string {
+	if e.Type != "vba_code_write" && e.Type != "vba_template_infection" || e.Extra == nil || e.Extra["method"] == "" {
+		return ""
+	}
+	x := e.Extra
+	if x["note"] == "unresolved" {
+		return fmt.Sprintf("%s into %s.%s (code unresolved)", x["method"], x["project"], x["module"])
+	}
+	span := "line " + x["first_line"]
+	if x["last_line"] != "" && x["last_line"] != x["first_line"] {
+		span = "lines " + x["first_line"] + "-" + x["last_line"]
+	}
+	verb := map[string]string{"InsertLines": "inserted", "AddFromString": "added", "ReplaceLine": "replaced", "DeleteLines": "deleted"}[x["method"]]
+	if verb == "" {
+		verb = x["method"]
+	}
+	s := fmt.Sprintf("%s: %s %s line(s) in %s.%s (%s)", x["method"], verb, x["lines"], x["project"], x["module"], span)
+	if c := x["calls"]; c != "" && c != "1" {
+		s += ", " + c + " calls"
+	}
+	if x["artifact"] != "" {
+		s += fmt.Sprintf(" → %s sha256=%s", x["artifact"], x["sha256"])
+	}
+	return s
+}
+
+// maxRevealedLines bounds the revealed-code listing in text output.
+const maxRevealedLines = 200
+
+// renderRevealedCode lists VBA source a macro wrote through the VBE that is
+// not in its stored modules (code it decrypted or generated), grouped by
+// target module, in the order written.
+func renderRevealedCode(b *strings.Builder, ds []DecodedStr, arts []Artifact) {
+	type group struct {
+		target string
+		lines  []DecodedStr
+	}
+	var groups []*group
+	byTarget := map[string]*group{}
+	total := 0
+	for _, d := range ds {
+		if !strings.HasPrefix(d.Method, MethodVBEWrite) {
+			continue
+		}
+		g := byTarget[d.Method]
+		if g == nil {
+			g = &group{target: strings.TrimPrefix(d.Method, MethodVBEWrite)}
+			byTarget[d.Method] = g
+			groups = append(groups, g)
+		}
+		g.lines = append(g.lines, d)
+		total++
+	}
+	if total == 0 {
+		return
+	}
+	fmt.Fprintf(b, "\n-- Code revealed at run time (%d line(s) written through the VBE, absent from the stored source) --\n", total)
+	for i, a := range arts {
+		for _, f := range a.Facts {
+			if strings.HasPrefix(f, FactDecodedModule+": ") {
+				fmt.Fprintf(b, "  Decoded module: artifact-%d sha256=%s (%s; save it with --dump-payloads)\n", i+1, a.SHA256,
+					strings.TrimPrefix(f, FactDecodedModule+": "))
+			}
+		}
+	}
+	shown := 0
+	for _, g := range groups {
+		fmt.Fprintf(b, "  CodeModule.%s\n", g.target)
+		for _, d := range g.lines {
+			if shown == maxRevealedLines {
+				fmt.Fprintf(b, "  ... %d more in JSON decoded_strings\n", total-shown)
+				return
+			}
+			fmt.Fprintf(b, "  %5d  %s\n", d.Line, printable(d.Value, valuePreview, "decoded_strings"))
+			shown++
+		}
 	}
 }

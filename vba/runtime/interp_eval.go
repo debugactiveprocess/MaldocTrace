@@ -70,7 +70,7 @@ func (rt *Interp) resolveIdent(name string) Value {
 	if arr, ok := rt.arrays[strings.ToLower(name)]; ok {
 		return VArray(arr.elems)
 	}
-	if p := rt.procs[strings.ToLower(name)]; p != nil {
+	if p := rt.lookupProc(name); p != nil {
 		return rt.callProc(p, nil)
 	}
 	switch strings.ToLower(name) {

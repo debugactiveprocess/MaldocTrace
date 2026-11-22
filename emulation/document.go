@@ -222,6 +222,10 @@ func (o *documentObject) Get(name string) runtime.Value {
 		return runtime.VObject(&propCollection{h: o.h, kind: "custom"})
 	case "variables":
 		return runtime.VObject(&propCollection{h: o.h, kind: "variable"})
+	case "vbproject":
+		return runtime.VObject(&vbProject{h: o.h, project: ProjectDocument})
+	case "attachedtemplate":
+		return runtime.VObject(&templateObject{h: o.h})
 	}
 	return runtime.VEmpty
 }

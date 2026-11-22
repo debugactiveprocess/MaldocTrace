@@ -75,6 +75,10 @@ func (o *appObject) Get(name string) runtime.Value {
 		return runtime.VObject(&sheetsCollection{h: o.h, onlyWorksheets: strings.EqualFold(name, "worksheets")})
 	case "activeworkbook", "thisworkbook", "activedocument":
 		return runtime.VObject(&documentObject{h: o.h, name: name})
+	case "normaltemplate":
+		return runtime.VObject(&templateObject{h: o.h})
+	case "options":
+		return runtime.VObject(&optionsObject{h: o.h})
 	}
 	return runtime.VEmpty
 }

@@ -2,6 +2,7 @@ package maldoctrace
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -40,6 +41,7 @@ type entryProc struct {
 type parsedMod struct {
 	ext *extractor.Module
 	mod *ast.Module
+	src *emulation.CodeModule
 }
 
 func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, opts Options) {
@@ -62,7 +64,7 @@ func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, 
 	for i := range res.Modules {
 		m := res.Modules[i]
 		am := parser.Parse(m.Code)
-		parsed = append(parsed, parsedMod{ext: m, mod: am})
+		parsed = append(parsed, parsedMod{ext: m, mod: am, src: host.RegisterModuleSource(m.Name, m.Code)})
 		host.RegisterModule(m.Name)
 		r.Coverage.ParsedProcedures += len(am.Procs)
 		for _, e := range am.Errors {
@@ -89,6 +91,7 @@ func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, 
 		d.ints[strings.ToLower(pm.ext.Name)].SetContext(ctx)
 		d.ints[strings.ToLower(pm.ext.Name)].SetSpeculative(opts.Speculative)
 		d.ints[strings.ToLower(pm.ext.Name)].SetOptionExplicit(strings.Contains(strings.ToLower(pm.ext.Code), "option explicit"))
+		d.ints[strings.ToLower(pm.ext.Name)].SetSource(pm.src)
 	}
 
 	var entries []entryProc
@@ -130,6 +133,8 @@ func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, 
 		r.Decoded = append(r.Decoded, report.DecodedStr{Value: w.Text, Kind: "observed", Method: "XLM " + w.Via + " → " + w.Sheet + "!" + w.Cell, Module: w.Sheet, Proc: w.Cell})
 		scanEvidence(r, w.Text, "observed", "xlm-write:"+w.Sheet+"!"+w.Cell, report.Source{Module: w.Sheet, Proc: w.Cell})
 	}
+
+	reportCodeWrites(r, res, host)
 
 	for i, e := range host.Events() {
 		r.Events = append(r.Events, report.Event{
@@ -173,5 +178,108 @@ func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, 
 		"Chr/ChrW/StrReverse/Replace/Split/Join/Mid/Left/Right/InStr",
 		"CreateObject/Shell", "WScript.Shell", "FileSystemObject",
 		"ADODB.Stream", "MSXML2.XMLHTTP/WinHttp",
+	}
+}
+
+// reportCodeWrites turns VBA source written through the VBE at run time into
+// evidence: lines that are not in any stored module (code a macro decrypted
+// or generated) become decoded strings, are scanned for indicators, and are
+// checked by the VBA-project-modification rule like stored source.
+func reportCodeWrites(r *report.Report, res *extractor.Result, host *emulation.Host) {
+	var original strings.Builder
+	for _, m := range res.Modules {
+		original.WriteString(m.Code)
+		original.WriteByte('\n')
+	}
+	orig := original.String()
+	seen := map[string]bool{}
+	revealed := map[string][]string{}
+	var order []string
+	for _, w := range host.CodeWrites() {
+		t := strings.TrimSpace(w.Text)
+		if !emulation.IsRevealed(w.Text, orig) || seen[t] {
+			continue
+		}
+		seen[t] = true
+		method := fmt.Sprintf("%s%s → %s.%s", report.MethodVBEWrite, w.Method, w.Project, w.Module)
+		r.Decoded = append(r.Decoded, report.DecodedStr{Value: w.Text, Kind: "observed", Method: method, Module: w.Module, Line: w.Line})
+		scanEvidence(r, w.Text, "observed", fmt.Sprintf("vbe-write-%d", len(r.Decoded)), report.Source{Module: w.Module, Line: w.Line})
+		if _, ok := revealed[w.Module]; !ok {
+			order = append(order, w.Module)
+		}
+		revealed[w.Module] = append(revealed[w.Module], w.Text)
+	}
+	for _, mod := range order {
+		detectCodeModification(r, mod, strings.Join(revealed[mod], "\r\n"), "code revealed during emulation")
+	}
+	for _, cm := range host.CodeModules() {
+		if !cm.Reread() {
+			continue
+		}
+		var ran []string
+		for _, w := range host.CodeWrites() {
+			if w.Project == cm.Project && w.Module == cm.Name && emulation.IsRevealed(w.Text, orig) {
+				ran = append(ran, w.Text)
+			}
+		}
+		if len(ran) > 0 {
+			reportExecutedCode(r, cm.Name, cm.Project, ran)
+		}
+	}
+
+	// Code blocks inserted into a module (a macro virus copying itself into
+	// Normal.dotm) are files the macro writes: keep them whole, hashed, so
+	// --dump-payloads saves them and variants can be grouped by hash.
+	bySHA := map[string]string{}
+	for _, ins := range host.CodeInserts() {
+		sum := sha256.Sum256([]byte(ins.Text))
+		sha := hex.EncodeToString(sum[:])
+		id, dup := bySHA[sha]
+		if !dup {
+			id = fmt.Sprintf("artifact-%d", len(r.Artifacts)+1)
+			bySHA[sha] = id
+			target := "the VBA project"
+			if ins.Project == emulation.ProjectNormal {
+				target = "the global template (Normal.dotm)"
+			}
+			r.Artifacts = append(r.Artifacts, report.Artifact{
+				Name: ins.Module + ".cls", Path: ins.Project + "/" + ins.Module, SHA256: sha, Size: len(ins.Text),
+				Discovery: "observed", FileType: report.FileTypeVBASource,
+				Facts: []string{
+					fmt.Sprintf("written by CodeModule.%s at line %d (%d lines) into %s", ins.Method, ins.Line, ins.Lines, target),
+				},
+				Raw: []byte(ins.Text),
+			})
+		}
+		if e := ins.Event; e != nil && e.Extra["artifact"] == "" {
+			e.Extra["artifact"] = id
+			e.Extra["sha256"] = sha
+		}
+	}
+
+	// Each module that revealed code is also delivered decoded: its source
+	// as it ran, with the decrypted lines in place. When that is exactly
+	// the copy the macro wrote elsewhere, the existing artifact says so.
+	for _, cm := range host.CodeModules() {
+		text, n := cm.Decoded()
+		if n == 0 {
+			continue
+		}
+		sum := sha256.Sum256([]byte(text))
+		sha := hex.EncodeToString(sum[:])
+		fact := fmt.Sprintf("%s: %s.%s as it ran, with %d line(s) decrypted or generated at run time in place", report.FactDecodedModule, cm.Project, cm.Name, n)
+		if id, ok := bySHA[sha]; ok {
+			for i := range r.Artifacts {
+				if fmt.Sprintf("artifact-%d", i+1) == id {
+					r.Artifacts[i].Facts = append(r.Artifacts[i].Facts, fact)
+				}
+			}
+			continue
+		}
+		bySHA[sha] = fmt.Sprintf("artifact-%d", len(r.Artifacts)+1)
+		r.Artifacts = append(r.Artifacts, report.Artifact{
+			Name: cm.Name + ".decoded.cls", Path: cm.Project + "/" + cm.Name + " (decoded)", SHA256: sha, Size: len(text),
+			Discovery: "decoded", FileType: report.FileTypeVBASource, Facts: []string{fact}, Raw: []byte(text),
+		})
 	}
 }

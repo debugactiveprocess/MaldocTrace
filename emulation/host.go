@@ -44,6 +44,13 @@ type Host struct {
 	xlm          *xlmEngine
 	xlmWrites    []XLMWrite
 	textFiles    map[string]*strings.Builder
+	// VBE model: virtual code modules and the writes made through them.
+	docModules      []*CodeModule
+	normalModules   []*CodeModule
+	codeWrites      []CodeWrite
+	codeInserts     []CodeInsert
+	codeWriteEvents map[string]*runtime.Event
+	options         map[string]runtime.Value
 }
 
 // NewHost creates an emulation host.
@@ -169,6 +176,10 @@ func (h *Host) GetObject(name string) runtime.Value {
 		return runtime.VObject(&documentObject{h: h, name: name})
 	case "application", "excel", "word", "powerpoint":
 		return runtime.VObject(&appObject{h: h, name: name})
+	case "normaltemplate":
+		return runtime.VObject(&templateObject{h: h})
+	case "options":
+		return runtime.VObject(&optionsObject{h: h})
 	}
 	return runtime.VEmpty
 }

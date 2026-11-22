@@ -91,6 +91,9 @@ type Interp struct {
 	// speculateUnknown explores If branches with unresolved conditions.
 	speculateUnknown bool
 	notes            []string
+	source           SourceProvider
+	sourceVer        int
+	reloads          int
 }
 
 // New creates an interpreter for one module's parsed AST.
@@ -149,11 +152,11 @@ func (rt *Interp) RunModule(body []ast.Stmt) {
 func (rt *Interp) WasCalled(name string) bool { return rt.called[strings.ToLower(name)] }
 
 // HasProc reports whether the module defines a procedure of that name.
-func (rt *Interp) HasProc(name string) bool { return rt.procs[strings.ToLower(name)] != nil }
+func (rt *Interp) HasProc(name string) bool { return rt.lookupProc(name) != nil }
 
 // CallProc invokes a named procedure with arguments.
 func (rt *Interp) CallProc(name string, args []Value) Value {
-	proc := rt.procs[strings.ToLower(name)]
+	proc := rt.lookupProc(name)
 	if proc == nil {
 		return VUnknown
 	}

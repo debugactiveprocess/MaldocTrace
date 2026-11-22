@@ -1,6 +1,7 @@
 package maldoctrace
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -87,9 +88,23 @@ func detectCodeModification(r *report.Report, module, code, source string) {
 	// Writing code through the VBE is also what legitimate tools do (Oracle
 	// Web ADI copies its modules into the workbooks it creates, form
 	// generators build UserForms): on its own it is only a weak signal.
+	// Code that is written and then run is the strong one (vba_code_executed).
 	detail := "macro writes VBA code through the VBE object model (VBProject/CodeModule): used by self-decrypting macros and macro viruses, but also by legitimate tools that generate or copy code (" + source + ")"
 	if cm.global {
 		detail += "; it also reaches the global template"
 	}
 	addFinding(r, report.StaticFinding{Kind: "vba_code_modification", Severity: "low", Location: "module " + module, Detail: detail, Evidence: ev})
+}
+
+// reportExecutedCode adds the finding for code that a macro wrote into one
+// of its own modules and that the emulator then ran: a self-decrypting or
+// self-generating macro, whatever the code does.
+func reportExecutedCode(r *report.Report, module, project string, lines []string) {
+	ev := lines
+	if len(ev) > 10 {
+		ev = ev[:10]
+	}
+	addFinding(r, report.StaticFinding{Kind: "vba_code_executed", Severity: "medium", Location: "module " + module,
+		Detail:   fmt.Sprintf("%d line(s) of VBA absent from the stored source were written into %s.%s at run time and then run: self-decrypting or self-generating macro (code revealed during emulation)", len(lines), project, module),
+		Evidence: ev})
 }

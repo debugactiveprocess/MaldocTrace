@@ -7,6 +7,20 @@ import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 // SchemaVersion is the version of the JSON schema emitted by this tool.
 const SchemaVersion = "1.7.0"
 
+// MethodVBEWrite prefixes the Method of decoded strings that are VBA source
+// written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,
+// AddFromString) and absent from the stored modules: decrypted or generated
+// code.
+const MethodVBEWrite = "VBE CodeModule."
+
+// FactDecodedModule starts the artifact fact that marks a module delivered
+// decoded (its source as it ran, decrypted code in place).
+const FactDecodedModule = "decoded module"
+
+// FileTypeVBASource is the file type of VBA code a macro writes into a VBA
+// project (an artifact, not a file on disk).
+const FileTypeVBASource = "VBA source (code module)"
+
 // Report is the top-level, self-contained analysis result for one file.
 type Report struct {
 	// Verdict summarises the evidence: malicious | suspicious | clean |
