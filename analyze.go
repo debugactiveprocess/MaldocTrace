@@ -197,11 +197,16 @@ func AnalyzeVBA(text, name string, opts Options) *report.Report {
 	}
 	synthetic := &extractor.Result{
 		Format:       extractor.FormatVBA,
-		Modules:      []*extractor.Module{{Name: "Module1", FileName: "Module1.bas", TypeName: "procedural", Code: text, CodeRaw: []byte(text)}},
+		Modules:      []*extractor.Module{{Name: "Module1", FileName: "Module1.bas", TypeName: "procedural", Code: extractor.NormalizeNewlines(text), CodeRaw: []byte(text)}},
 		DocumentText: opts.DocumentText,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
+	runStage(r, "static", func() {
+		for _, m := range synthetic.Modules {
+			detectCodeModification(r, m.Name, m.Code, "module source")
+		}
+	})
 	runStage(r, "emulation", func() { runEmulation(ctx, synthetic, r, opts) })
 	if r.Status != "failed" && (len(r.Diagnostics) > 0 || len(r.LimitsHit) > 0) {
 		r.Status = "partial"

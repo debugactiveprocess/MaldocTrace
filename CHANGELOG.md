@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `vba_self_replication` finding (malicious): the macro writes VBA code into `Normal.dotm` / `Personal.xlsb` through the VBE object model (`VBProject.VBComponents(...).CodeModule.InsertLines` / `AddFromString`), as macro viruses do to infect every document opened afterwards. Turning off `Options.VirusProtection` / `SaveNormalPrompt` is listed as evidence. `vba_code_modification` finding (low): the source writes VBA code through the VBE. It is low on its own because legitimate tools do this too: on 843 Office samples from MalwareBazaar (2026), it fired on Oracle Web ADI workbooks, which copy their modules into the workbooks they create, and on a UserForm generator. Both rules also run for `--input-format vba`.
+
+### Fixed
+
+- Single-line `If` statements: only the first statement after `Then` was conditional, the statements after a `:` always ran, and `Else` was read as a call to a procedure named "Else". A guard such as `If x = "" Then MsgBox "...": Exit Sub` therefore ended every procedure, and the rest of its code was never emulated. Colon-separated statements, `Else` branches and the `If x Then: a: b Else: c` form are now parsed as VBA does.
+- Modules stored with bare CR line breaks (old macro viruses, some generators) were read as one line. This caused a false `vba_stomping` finding ("no procedures in its source") and wrong IOC line numbers. Line breaks are now normalised to CRLF when modules are extracted (also for `--input-format vba`).
+
 ## [0.6.0] - 2026-11-20
 
 Coverage fixes from 14 recent MalwareBazaar OneNote droppers (IcedID, Emotet, Qakbot, Gozi, MetaStealer): commands are now recovered from all the script-based ones. MaldocTrace is now also published on PyPI, and release archives carry build provenance attestations.

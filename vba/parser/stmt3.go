@@ -139,10 +139,10 @@ func (p *parser) parseIf() ast.Stmt {
 	}
 	p.advance() // "Then"
 	s := &ast.If{At: ast.At{P: t.Pos}}
-	if p.cur().Kind != lexer.Newline {
-		if st := p.parseStmt(); st != nil {
-			s.Branches = append(s.Branches, ast.IfBranch{Cond: cond, Body: []ast.Stmt{st}})
-		}
+	if p.inlineIf() {
+		body, els := p.parseInlineIf()
+		s.Branches = append(s.Branches, ast.IfBranch{Cond: cond, Body: body})
+		s.Else = els
 		return s
 	}
 	s.Branches = append(s.Branches, ast.IfBranch{Cond: cond, Body: p.parseBlock("elseif", "else", "end if")})
@@ -202,4 +202,69 @@ func (p *parser) parseSelect() ast.Stmt {
 		p.advance()
 	}
 	return s
+}
+
+// inlineIf reports a single-line If: statements follow Then on the same
+// line. "Then:" followed by more code on that line is single-line too (the
+// VBE accepts it and macro viruses use it); "Then:" at the end of a line
+// opens a block If.
+func (p *parser) inlineIf() bool {
+	c := p.cur()
+	if c.Kind != lexer.Newline {
+		return c.Kind != lexer.EOF
+	}
+	if c.Text != ":" {
+		return false
+	}
+	for i := 1; ; i++ {
+		n := p.peek(i)
+		if n.Kind == lexer.EOF || (n.Kind == lexer.Newline && n.Text != ":") {
+			return false
+		}
+		if n.Kind != lexer.Newline {
+			return true
+		}
+	}
+}
+
+// parseInlineIf parses the statements of a single-line If up to the end of
+// the line: colon-separated statements, then optionally Else and more.
+// The end-of-line separator is left for the caller.
+func (p *parser) parseInlineIf() (body, els []ast.Stmt) {
+	inElse := false
+	for !p.eof() {
+		c := p.cur()
+		if c.Kind == lexer.Newline {
+			if c.Text != ":" {
+				break
+			}
+			p.advance()
+			continue
+		}
+		if isWord(c, "Else") {
+			p.advance()
+			inElse = true
+			continue
+		}
+		start := p.pos
+		st := p.parseStmt()
+		if st != nil {
+			if inElse {
+				els = append(els, st)
+			} else {
+				body = append(body, st)
+			}
+		}
+		if p.pos == start {
+			p.advance() // never loop on a token the statement parser left
+		}
+		// A statement that consumed the end of the line (its own
+		// separator) ends the If.
+		if p.pos > 0 {
+			if prev := p.toks[p.pos-1]; prev.Kind == lexer.Newline && prev.Text != ":" {
+				break
+			}
+		}
+	}
+	return body, els
 }

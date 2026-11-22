@@ -25,6 +25,7 @@ var attackFindings = map[string]bool{
 	"xlm_auto_open":           true,
 	"external_web_query":      true,
 	"browser_object_url":      true,
+	"vba_self_replication":    true,
 }
 
 // lureFindings are phishing lures (no code, but a click or scan away from

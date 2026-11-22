@@ -161,7 +161,7 @@ func Extract(ctx context.Context, data []byte, lim *Limits) (*Result, error) {
 	case FormatCSV:
 		return res, extractDDECSV(data, res)
 	case FormatVBA:
-		code := string(data)
+		code := NormalizeNewlines(string(data))
 		res.Modules = append(res.Modules, &Module{
 			Name:     "Module1",
 			FileName: "Module1.bas",
@@ -461,7 +461,31 @@ func readModuleSource(cfb *cfbReader, vbaRoot string, rm *rawModule, cp uint16, 
 		res.LimitsHit = append(res.LimitsHit, "MaxModuleSize")
 		return nil, "", nil, false
 	}
-	return codeRaw, decodeCodepage(cp, codeRaw), streamBytes[:off], true
+	return codeRaw, NormalizeNewlines(decodeCodepage(cp, codeRaw)), streamBytes[:off], true
+}
+
+// NormalizeNewlines turns bare CR and bare LF line breaks into CRLF. The VBA
+// editor writes CRLF, but generators (and old macro viruses) store modules
+// with CR alone, which line-based checks would otherwise read as a single
+// line. Line numbers are unchanged: each break stays one break.
+func NormalizeNewlines(s string) string {
+	if !strings.ContainsAny(s, "\r\n") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s) + len(s)/32)
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\r' && i+1 < len(s) && s[i+1] == '\n':
+			b.WriteString("\r\n")
+			i++
+		case c == '\r' || c == '\n':
+			b.WriteString("\r\n")
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 func firstNonEmpty(vals ...string) string {
