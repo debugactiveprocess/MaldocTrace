@@ -112,6 +112,69 @@ func TestAltChunkImport(t *testing.T) {
 	}
 }
 
+// altChunkDocx builds a .docx whose only body element imports rtf.
+func altChunkDocx(rtf []byte) []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, p := range []struct {
+		name string
+		data []byte
+	}{
+		{"[Content_Types].xml", []byte(`<Types/>`)},
+		{"word/document.xml", []byte(`<w:document xmlns:w="w"><w:body><w:altChunk r:id="JuR2"/></w:body></w:document>`)},
+		{"word/ntrib.rtf", rtf},
+		{"word/_rels/document.xml.rels", []byte(`<Relationships><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="/word/ntrib.rtf" Id="JuR2"/></Relationships>`)},
+	} {
+		w, _ := zw.Create(p.name)
+		w.Write(p.data)
+	}
+	zw.Close()
+	return buf.Bytes()
+}
+
+// An altChunk padded past the module size limit (54 MB of RTF table junk
+// in the wild against a 32 MiB limit) is still read and analysed: imports are
+// capped by the input size limit.
+func TestAltChunkLargerThanModuleLimit(t *testing.T) {
+	rtf := append([]byte(`{\rtf1{\*\template http://example.invalid/t.dotm}`), bytes.Repeat([]byte(`\trowd\cell `), 2000)...)
+	rtf = append(rtf, '}')
+	lim := DefaultLimits()
+	lim.MaxModuleSize = 4096
+	res, err := Extract(context.Background(), altChunkDocx(rtf), &lim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Embedded) != 1 || !bytes.Equal(res.Embedded[0].Data, rtf) {
+		t.Fatalf("padded altChunk not analysed: embedded=%d diags=%+v", len(res.Embedded), res.Diagnostics)
+	}
+}
+
+// An altChunk beyond every limit is reported as a finding (Word still imports
+// it), never silently skipped.
+func TestAltChunkBeyondLimitsIsReported(t *testing.T) {
+	rtf := append([]byte(`{\rtf1 `), bytes.Repeat([]byte(`\par `), 4000)...)
+	lim := DefaultLimits()
+	lim.MaxModuleSize = 1024
+	lim.MaxInputSize = 8192
+	data := altChunkDocx(rtf)
+	if int64(len(data)) > lim.MaxInputSize {
+		t.Fatalf("test document too large: %d", len(data))
+	}
+	res, err := Extract(context.Background(), data, &lim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var finding bool
+	for _, e := range res.External {
+		if e.Kind == "altchunk" && e.Target == "word/ntrib.rtf" && strings.Contains(e.Detail, "not inspected") {
+			finding = true
+		}
+	}
+	if !finding || len(res.LimitsHit) == 0 || len(res.Embedded) != 0 {
+		t.Fatalf("finding=%v limits=%v embedded=%d: %+v", finding, res.LimitsHit, len(res.Embedded), res.External)
+	}
+}
+
 // Junk bytes before the OLE1 header of an RTF object are skipped.
 func TestRTFObjectJunkBeforeHeader(t *testing.T) {
 	var obj []byte

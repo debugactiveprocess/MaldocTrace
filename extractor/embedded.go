@@ -3,6 +3,7 @@ package extractor
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"path"
 	"sort"
 	"strconv"
@@ -149,9 +150,13 @@ func scanOOXMLEmbeddings(parts map[string]*zip.File, lim *Limits, res *Result) {
 	n := 0
 	for _, name := range names {
 		f := parts[name]
-		b, err := zipPart(f, lim)
+		b, err := embeddedPart(f, lim)
 		if err != nil {
-			res.addDiag("info", "embedded", err.Error())
+			res.addDiag("warning", "embedded", err.Error())
+			res.LimitsHit = append(res.LimitsHit, "embedded part size")
+			res.addExternal(ExternalRef{Kind: "embedded_ole", Severity: "medium", Location: f.Name, Target: path.Base(f.Name),
+				Detail: fmt.Sprintf("embedded part (%d bytes) too large to analyse (%v); its content was not inspected", f.UncompressedSize64, err)})
+			n++
 			continue
 		}
 		scanOOXMLEmbedding(f.Name, b, lim, res)

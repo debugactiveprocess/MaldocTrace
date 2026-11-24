@@ -38,7 +38,23 @@ func (r *Result) addExternal(e ExternalRef) {
 
 // zipPart reads one archive member with the size and ratio limits applied.
 func zipPart(f *zip.File, lim *Limits) ([]byte, error) {
-	if f.UncompressedSize64 > uint64(lim.MaxModuleSize) ||
+	return zipPartMax(f, lim, lim.MaxModuleSize)
+}
+
+// embeddedPart reads a member that is analysed as a file of its own (an
+// altChunk import or an embedding). Those are capped by the input size limit,
+// not the module size limit: droppers pad them with tens of megabytes of
+// junk precisely to get past per-part limits.
+func embeddedPart(f *zip.File, lim *Limits) ([]byte, error) {
+	max := lim.MaxInputSize
+	if max < lim.MaxModuleSize {
+		max = lim.MaxModuleSize
+	}
+	return zipPartMax(f, lim, max)
+}
+
+func zipPartMax(f *zip.File, lim *Limits, max int64) ([]byte, error) {
+	if f.UncompressedSize64 > uint64(max) ||
 		(f.CompressedSize64 > 0 && f.CompressedSize64*uint64(lim.MaxZipRatio) < f.UncompressedSize64) {
 		return nil, fmt.Errorf("%s exceeds limits", f.Name)
 	}
@@ -47,7 +63,7 @@ func zipPart(f *zip.File, lim *Limits) ([]byte, error) {
 		return nil, err
 	}
 	defer rc.Close()
-	return io.ReadAll(io.LimitReader(rc, lim.MaxModuleSize))
+	return io.ReadAll(io.LimitReader(rc, max))
 }
 
 // scanOOXML inspects relationship parts, field codes, external links,
@@ -499,9 +515,15 @@ func scanAltChunks(parts map[string]*zip.File, lim *Limits, res *Result) {
 			if part == nil {
 				continue
 			}
-			data, err := zipPart(part, lim)
+			data, err := embeddedPart(part, lim)
 			if err != nil {
-				res.addDiag("info", "ooxml", "altChunk "+target+": "+err.Error())
+				// Word still imports the chunk: an unread import must not
+				// leave the document looking clean.
+				res.addDiag("warning", "ooxml", "altChunk "+target+": "+err.Error())
+				res.LimitsHit = append(res.LimitsHit, "altChunk size")
+				res.addExternal(ExternalRef{Kind: "altchunk", Severity: "medium", Location: f.Name + "#" + r.ID, Target: target,
+					Detail: fmt.Sprintf("alternative format chunk (%d bytes) that Word imports into the document when it opens; too large to analyse (%v), its content was not inspected", part.UncompressedSize64, err)})
+				n++
 				continue
 			}
 			res.addExternal(ExternalRef{Kind: "altchunk", Severity: "medium", Location: f.Name + "#" + r.ID, Target: target,

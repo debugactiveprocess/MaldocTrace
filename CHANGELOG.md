@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Single-line `If` statements: only the first statement after `Then` was conditional, the statements after a `:` always ran, and `Else` was read as a call to a procedure named "Else". A guard such as `If x = "" Then MsgBox "...": Exit Sub` therefore ended every procedure, and the rest of its code was never emulated. Colon-separated statements, `Else` branches and the `If x Then: a: b Else: c` form are now parsed as VBA does.
+- `.docx` droppers that pad an `altChunk` RTF past the 32 MiB part limit were reported **clean**. The RTF (about 54 MB of table junk around an `Equation.3` object with `\objupdate`) was skipped with only an info diagnostic, and the import was not even counted. `altChunk` imports and OOXML embeddings are now read up to the input size limit (256 MiB), like a file of their own. One beyond every limit is still reported as an `altchunk` / `embedded_ole` finding and marks the analysis as limited, so it can no longer look clean. Found on two MalwareBazaar samples of 2026-11-24 and one in the 2026 corpus.
 - Modules stored with bare CR line breaks (old macro viruses, some generators) were read as one line. This caused a false `vba_stomping` finding ("no procedures in its source") and wrong IOC line numbers. Line breaks are now normalised to CRLF when modules are extracted (also for `--input-format vba`).
 
 ## [0.6.0] - 2026-11-20
