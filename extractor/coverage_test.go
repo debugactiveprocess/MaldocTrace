@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -172,6 +173,56 @@ func TestAltChunkBeyondLimitsIsReported(t *testing.T) {
 	}
 	if !finding || len(res.LimitsHit) == 0 || len(res.Embedded) != 0 {
 		t.Fatalf("finding=%v limits=%v embedded=%d: %+v", finding, res.LimitsHit, len(res.Embedded), res.External)
+	}
+}
+
+// ole1Package builds an OLE1 embedded Package object carrying one file.
+func ole1Package(name string, data []byte) []byte {
+	var native []byte
+	native = append(native, 2, 0)
+	native = append(native, name+"\x00"+`C:\Path\`+name+"\x00"...)
+	native = append(native, 0, 0, 3, 0)
+	tmp := `C:\Path\` + name + "\x00"
+	native = binary.LittleEndian.AppendUint32(native, uint32(len(tmp)))
+	native = append(native, tmp...)
+	native = binary.LittleEndian.AppendUint32(native, uint32(len(data)))
+	native = append(native, data...)
+	var obj []byte
+	obj = binary.LittleEndian.AppendUint32(obj, 0x0501)
+	obj = binary.LittleEndian.AppendUint32(obj, 2)
+	obj = binary.LittleEndian.AppendUint32(obj, 8)
+	obj = append(obj, "Package\x00"...)
+	obj = binary.LittleEndian.AppendUint32(obj, 0)
+	obj = binary.LittleEndian.AppendUint32(obj, 0)
+	obj = binary.LittleEndian.AppendUint32(obj, uint32(len(native)))
+	return append(obj, native...)
+}
+
+// Hex-looking text in a nested group that switches destination (\panose)
+// is not object data: counting it shifts the whole object by a nibble. The
+// OLE Package found once the junk is dropped is extracted and analysed.
+func TestRTFObjdataOtherDestinationAndPackage(t *testing.T) {
+	script := []byte("Set s = CreateObject(\"WScript.Shell\")\r\ns.Run \"calc.exe\"\r\n")
+	hx := hex.EncodeToString(ole1Package("486964.vbs", script))
+	// 24 hex digits in, a group with an odd number of hex letters.
+	junk := `{\dao97556105\panose "function hexadeciamlTobinary(){var e=convertFromBaseToBase";}}`
+	rtf := []byte(`{\rtf1{\object\objemb{\*\objclass Package}{\objdata ` + hx[:24] + junk + hx[24:] + `}}}`)
+	objs := rtfObjData(rtf, 4)
+	if len(objs) != 1 || !bytes.Equal(objs[0].data, ole1Package("486964.vbs", script)) {
+		t.Fatalf("object data shifted by the other destination: %d objects", len(objs))
+	}
+	res, err := Extract(context.Background(), rtf, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *EmbeddedFile
+	for i := range res.Embedded {
+		if res.Embedded[i].Name == "486964.vbs" {
+			got = &res.Embedded[i]
+		}
+	}
+	if got == nil || !bytes.Equal(got.Data, script) {
+		t.Fatalf("package file not extracted: %+v", res.Embedded)
 	}
 }
 

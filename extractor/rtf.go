@@ -28,6 +28,12 @@ func rtfObjData(b []byte, maxObjects int) []rtfObject {
 		p := skipControlWord(b, i)
 		var hexd []byte
 		depth := 0
+		// otherDest is the depth of a nested group that switched to another
+		// destination (\panose, \fonttbl, ...): Word sends its text there, not
+		// to the object. Droppers put hex-looking junk in such groups
+		// ("{\dao123\panose function hexadecimal...}") so that a parser
+		// collecting every hex digit is shifted by a nibble and decodes noise.
+		otherDest := -1
 	scan:
 		for p < len(b) && len(hexd) < 2*MaxRTFObject {
 			c := b[p]
@@ -42,6 +48,9 @@ func rtfObjData(b []byte, maxObjects int) []rtfObject {
 			case c == '}':
 				depth--
 				p++
+				if depth < otherDest {
+					otherDest = -1
+				}
 				if depth < 0 {
 					break scan
 				}
@@ -51,6 +60,9 @@ func rtfObjData(b []byte, maxObjects int) []rtfObject {
 					if word == "bin" && param > 0 {
 						next += param
 					}
+					if depth > 0 && otherDest < 0 && rtfDestinations[word] {
+						otherDest = depth
+					}
 					p = next
 				} else if p+1 < len(b) && b[p+1] == '\'' {
 					p += 4
@@ -58,7 +70,9 @@ func rtfObjData(b []byte, maxObjects int) []rtfObject {
 					p += 2
 				}
 			case isHex(c):
-				hexd = append(hexd, c)
+				if otherDest < 0 {
+					hexd = append(hexd, c)
+				}
 				p++
 			default:
 				p++
@@ -76,6 +90,43 @@ func rtfObjData(b []byte, maxObjects int) []rtfObject {
 	}
 	return out
 }
+
+// rtfDestinations are RTF control words that start a destination (RTF 1.9.1
+// specification): inside a group, the text after them belongs to that
+// destination and is not part of an enclosing \objdata.
+var rtfDestinations = func() map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(`aftncn aftnsep aftnsepc annotation atnauthor atndate atnicn atnid
+	atnparent atnref atntime atrfend atrfstart author background bkmkend bkmkstart blipuid buptim
+	category colorschememapping colortbl comment company creatim datafield datastore defchp defpap
+	do doccomm docvar dptxbxtext ebcend ebcstart factoidname falt fchars ffdeftext ffentrymcr
+	ffexitmcr ffformat ffhelptext ffl ffname ffstattext field file filetbl fldinst fldrslt fldtype
+	fname fontemb fontfile fonttbl footer footerf footerl footerr footnote formfield ftncn ftnsep
+	ftnsepc g generator gridtbl header headerf headerl headerr hl hlfr hlinkbase hlloc hlsrc hsv
+	htmltag info keycode keywords latentstyles lchars levelnumbers leveltext lfolevel linkval list
+	listlevel listname listoverride listoverridetable listpicture liststylename listtable listtext
+	lsdlockedexcept macc maccPr mailmerge maln malnScr manager margPr mbar mbarPr mbaseJc mbegChr
+	mborderBox mborderBoxPr mbox mboxPr mchr mcount mctrlPr md mdeg mdegHide mden mdiff mdPr me
+	mendChr meqArr meqArrPr mf mfName mfPr mfunc mfuncPr mgroupChr mgroupChrPr mgrow mhideBot
+	mhideLeft mhideRight mhideTop mhtmltag mlim mlimloc mlimlow mlimlowPr mlimupp mlimuppPr mm
+	mmaddfieldname mmath mmathPict mmathPr mmaxdist mmc mmcJc mmconnectstr mmconnectstrdata mmcPr
+	mmcs mmdatasource mmheadersource mmmailsubject mmodso mmodsofilter mmodsofldmpdata
+	mmodsomappedname mmodsoname mmodsorecipdata mmodsosort mmodsosrc mmodsotable mmodsoudl
+	mmodsoudldata mmodsouniquetag mmPr mmquery mmr mnary mnaryPr mnoBreak mnum mobjDist moMath
+	moMathPara moMathParaPr mopEmu mphant mphantPr mplcHide mpos mr mrad mradPr mrPr msepChr mshow
+	mshp msPre msPrePr msSub msSubPr msSubSup msSubSupPr msSup msSupPr mstrikeBLTR mstrikeH
+	mstrikeTLBR mstrikeV msub msubHide msup msupHide mtransp mtype mvertJc mvfmf mvfml mvtof mvtol
+	mzeroAsc mzeroDesc mzeroWid nesttableprops nextfile nonesttables objalias objclass objdata object
+	objname objsect objtime oldcprops oldpprops oldsprops oldtprops oleclsid operator panose password
+	passwordhash pgp pgptbl picprop pict pn pnseclvl pntext pntxta pntxtb printim private propname
+	protend protstart protusertbl pxe result revtbl revtim rsidtbl rxe shp shpgrp shpinst shppict
+	shprslt shptxt sn sp staticval stylesheet subject sv svb tc template themedata title txe ud upr
+	userprops wgrffmtfilter windowcaption writereservation writereservhash xe xform xmlattrname
+	xmlattrvalue xmlclose xmlname xmlnstbl xmlopen`) {
+		m[w] = true
+	}
+	return m
+}()
 
 // MaxRTFObject bounds one decoded embedded object.
 const MaxRTFObject = 32 << 20
@@ -502,6 +553,21 @@ func classifyRTFObject(o rtfObject, res *Result) {
 			defer res.addExternal(ExternalRef{Kind: "equation_editor_exploit", Severity: "high", Location: loc,
 				Target: hexString(payload), Detail: x.detail + "; target is the bytes after the malformed record (hex; usually the first-stage shellcode)"})
 			break
+		}
+	}
+	// An OLE1 Package carries a file (script, executable, shortcut) the
+	// document drops when the object is activated: it is analysed as an
+	// embedded file. The OLE1 native data is the Packager data without the
+	// size prefix of a \x01Ole10Native stream.
+	if strings.HasPrefix(lowClass, "package") && len(info.native) > 0 {
+		sized := binary.LittleEndian.AppendUint32(make([]byte, 0, len(info.native)+4), uint32(len(info.native)))
+		if pkg := parseOle10Native(append(sized, info.native...)); pkg != nil && len(pkg.Data) > 0 {
+			name := firstNonEmpty(pkg.Label, baseName(pkg.Path), "package")
+			e.Detail += "; carries the file " + strconv.Quote(name) + " (" + strconv.Itoa(len(pkg.Data)) + " bytes)"
+			if pkg.Path != "" {
+				e.Detail += ", original path " + strconv.Quote(pkg.Path)
+			}
+			res.addEmbedded(EmbeddedFile{Name: name, Location: loc + "/Package", Class: class, Data: pkg.Data})
 		}
 	}
 	res.addExternal(e)
