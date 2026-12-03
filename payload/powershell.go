@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf16"
 )
@@ -62,6 +63,68 @@ func SplitCommand(s string) ([]string, error) {
 		out = append(out, b.String())
 	}
 	return out, nil
+}
+
+// UnwrapShell removes a leading command-interpreter wrapper (cmd.exe or
+// %ComSpec% followed by /c, /k or /r) and returns the command it runs.
+// HTA droppers write "%ComSpec%""/c powershell ...": the doubled quote glues
+// the switch to the interpreter token ("%ComSpec%/c"), so both spellings are
+// accepted. Anything else is returned unchanged.
+func UnwrapShell(argv []string) []string {
+	for depth := 0; depth < 4 && len(argv) > 0; depth++ {
+		// cmd.exe does not follow the argv quoting rules: after
+		// "%ComSpec%""/c the doubled quote reopens a quoted span, so the whole
+		// command ends up in one token. Split what follows the switch again.
+		if m := shellInToken.FindStringSubmatch(argv[0]); m != nil {
+			if inner, err := SplitCommand(m[1]); err == nil && len(inner) > 0 {
+				argv = append(inner, argv[1:]...)
+				continue
+			}
+		}
+		head := strings.ToLower(argv[0])
+		if i := strings.LastIndexAny(head, `\/`); i >= 0 && !isShellSwitch(head[i:]) {
+			head = head[i+1:]
+		}
+		var rest []string
+		glued := false
+		for _, sw := range []string{"/c", "/k", "/r"} {
+			if strings.HasSuffix(head, sw) {
+				head = strings.TrimSuffix(head, sw)
+				glued = true
+				break
+			}
+		}
+		if i := strings.LastIndexAny(head, `\/`); i >= 0 {
+			head = head[i+1:]
+		}
+		if head != "cmd" && head != "cmd.exe" && head != "%comspec%" {
+			return argv
+		}
+		rest = argv[1:]
+		if !glued {
+			// Interpreter switches before the command (/q, /v:on, /d, /s).
+			for len(rest) > 0 && strings.HasPrefix(rest[0], "/") {
+				sw := strings.ToLower(rest[0])
+				rest = rest[1:]
+				if isShellSwitch(sw) {
+					glued = true
+					break
+				}
+			}
+			if !glued {
+				return argv
+			}
+		}
+		argv = rest
+	}
+	return argv
+}
+
+var shellInToken = regexp.MustCompile(`(?is)^(?:[^\s]*[\\/])?(?:cmd(?:\.exe)?|%comspec%)\s*(?:/[a-z](?::\w+)?\s*)*?/[ckr]\s+(.+)$`)
+
+func isShellSwitch(s string) bool {
+	s = strings.ToLower(s)
+	return s == "/c" || s == "/k" || s == "/r"
 }
 
 func IsPowerShell(executable string) bool {

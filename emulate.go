@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/debugactiveprocess/MaldocTrace/deobfuscation"
 	"github.com/debugactiveprocess/MaldocTrace/emulation"
@@ -44,7 +45,20 @@ type parsedMod struct {
 	src *emulation.CodeModule
 }
 
-func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, opts Options) {
+func runEmulation(parent context.Context, res *extractor.Result, r *report.Report, opts Options) {
+	// Emulation gets a share of the analysis timeout, not all of it: a macro
+	// whose steps are expensive (huge string operations) would otherwise use
+	// the whole timeout, and the file would end as "timeout" with its other
+	// stages cancelled. When only this budget runs out the run is reported as
+	// limited, like a step-budget stop.
+	ctx, cancelEmu := context.WithTimeout(parent, emulationTimeBudget(opts.Timeout))
+	defer cancelEmu()
+	defer func() {
+		if ctx.Err() != nil && parent.Err() == nil {
+			r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "warning", Stage: "emulation",
+				Message: fmt.Sprintf("%s (time budget of %s): the emulation stopped early, possibly inside a decoding loop; rerun with a larger --timeout", runtime.StepBudgetNote, emulationTimeBudget(opts.Timeout))})
+		}
+	}()
 	d := &procDispatcher{ints: map[string]*runtime.Interp{}}
 	host := emulation.NewHost(d)
 	host.SetFixtures(opts.Fixtures)
@@ -86,8 +100,12 @@ func runEmulation(ctx context.Context, res *extractor.Result, r *report.Report, 
 		}
 	}
 
+	// All modules share one step budget: the per-module limit alone would let a
+	// project with many modules run for (modules x budget) steps.
+	pool := &runtime.StepPool{Max: opts.RuntimeLimits.MaxSteps}
 	for _, pm := range parsed {
 		d.ints[strings.ToLower(pm.ext.Name)] = runtime.New(pm.mod, pm.ext.Name, host, opts.RuntimeLimits)
+		d.ints[strings.ToLower(pm.ext.Name)].SetStepPool(pool)
 		d.ints[strings.ToLower(pm.ext.Name)].SetContext(ctx)
 		d.ints[strings.ToLower(pm.ext.Name)].SetSpeculative(opts.Speculative)
 		d.ints[strings.ToLower(pm.ext.Name)].SetOptionExplicit(strings.Contains(strings.ToLower(pm.ext.Code), "option explicit"))
@@ -282,4 +300,17 @@ func reportCodeWrites(r *report.Report, res *extractor.Result, host *emulation.H
 			Discovery: "decoded", FileType: report.FileTypeVBASource, Facts: []string{fact}, Raw: []byte(text),
 		})
 	}
+}
+
+// emulationTimeBudget is the wall-clock share of the analysis timeout that one
+// emulation run may use, so that a script looping past its step budget still
+// leaves time for the rest of the analysis. It is half the timeout and not
+// less: wall-clock time depends on the machine's load (a batch of files runs
+// in parallel workers), and a tighter share cut loaders that finish in a few
+// seconds when analysed alone.
+func emulationTimeBudget(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		timeout = 120 * time.Second
+	}
+	return timeout / 2
 }

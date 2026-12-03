@@ -121,12 +121,23 @@ func (rt *Interp) execDim(d *ast.Dim) {
 			rt.note("array bounds out of range for " + d.Name)
 			return
 		}
-		elems := make([]Value, n)
-		for i := range elems {
-			elems[i] = VEmpty
-		}
-		if old, ok := rt.arrays[name]; ok && d.Preserve {
-			copy(elems, old.elems)
+		var elems []Value
+		if old, ok := rt.arrays[name]; ok && d.Preserve && old.lower == lower && int64(len(old.elems)) <= n {
+			// "ReDim Preserve a(UBound(a) + 1)" in a loop: grow in place with
+			// amortised capacity instead of copying the whole array each time,
+			// which made such loops quadratic.
+			elems = old.elems
+			for int64(len(elems)) < n {
+				elems = append(elems, VEmpty)
+			}
+		} else {
+			elems = make([]Value, n)
+			for i := range elems {
+				elems[i] = VEmpty
+			}
+			if ok && d.Preserve {
+				copy(elems, old.elems)
+			}
 		}
 		rt.arrays[name] = &arrayData{lower: lower, elems: elems}
 		if d.ReDim {

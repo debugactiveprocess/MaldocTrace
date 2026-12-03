@@ -85,7 +85,7 @@ func dumpPayloads(r *report.Report, dir string) ([]string, error) {
 			continue
 		}
 		id := fmt.Sprintf("artifact-%d", i+1)
-		ext, kind := ".bin", "file written by the macro"
+		ext, kind := ".bin", artifactKind(a.Discovery)
 		if a.FileType == report.FileTypeVBASource {
 			ext, kind = ".txt", "VBA code written into a VBA project by the macro"
 			if a.Discovery == "decoded" {
@@ -153,4 +153,20 @@ func writeNew(path string, data []byte) error {
 		return err
 	}
 	return f.Close()
+}
+
+// artifactKind describes where a dumped artifact came from, so that an object
+// embedded in the document is not labelled as something a macro wrote.
+func artifactKind(discovery string) string {
+	switch discovery {
+	case "embedded_object":
+		return "object embedded in the document"
+	case "virtual_file":
+		return "file written by the macro or script"
+	case "decoded", "decoded_payload":
+		return "decoded payload"
+	case "":
+		return "file written by the macro or script"
+	}
+	return "artifact (" + discovery + ")"
 }

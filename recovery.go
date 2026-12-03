@@ -99,6 +99,8 @@ func recoverCommands(r *report.Report) {
 			}
 			cmd += " " + e.Arguments[1].Value
 		}
+		// A cmd /c wrapper hides the PowerShell command it starts.
+		argv = payload.UnwrapShell(argv)
 		kind := "command"
 		if len(argv) > 0 && payload.IsPowerShell(argv[0]) {
 			kind = "PowerShell"
@@ -110,6 +112,25 @@ func recoverCommands(r *report.Report) {
 		}
 		if kind != "PowerShell" {
 			continue
+		}
+		// -Command "...[Convert]::FromBase64String('...')...": the Base64
+		// literal is the payload (a script, a C# source compiled in memory, a
+		// list of URLs) and its indicators would otherwise stay hidden.
+		for _, lit := range payload.FromBase64Literals(cmd) {
+			if total >= 4*payload.MaxPayloadBytes {
+				break
+			}
+			lang := "PowerShell"
+			if strings.Contains(lit.Text, "using System") || strings.Contains(lit.Text, "public class ") {
+				lang = "C#"
+			}
+			sum := sha256.Sum256(lit.Bytes)
+			p := report.DecodedPayload{ID: fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1), Kind: "Base64 literal decoded by FromBase64String",
+				Category: "script", Language: lang, Encoded: lit.Encoded, Content: lit.Text, Raw: []byte(lit.Text), DerivedFrom: id,
+				Encoding: []string{"Base64", lit.Encoding}, Depth: 1, Status: "decoded", Size: len(lit.Bytes), SHA256: hex.EncodeToString(sum[:])}
+			total += len(lit.Bytes)
+			scanEvidence(r, lit.Text, "decoded_payload", p.ID, src)
+			r.DecodedPayloads = append(r.DecodedPayloads, p)
 		}
 		encoded, found, err := payload.EncodedArgument(argv)
 		if parseErr != nil {

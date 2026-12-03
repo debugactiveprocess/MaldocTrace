@@ -4,6 +4,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"unsafe"
 
 	"github.com/debugactiveprocess/MaldocTrace/vba/ast"
 )
@@ -40,17 +41,17 @@ func (rt *Interp) evalBinary(b *ast.Binary) Value {
 	}
 	switch op {
 	case "&":
-		return VString(l.CoerceString() + r.CoerceString())
+		return VString(rt.concat(l.CoerceString(), r.CoerceString()))
 	case "+":
 		if l.Kind == KindString && r.Kind == KindString {
-			return VString(l.Str + r.Str)
+			return VString(rt.concat(l.Str, r.Str))
 		}
 		if ln, lok := l.CoerceFloat(); lok {
 			if rn, rok := r.CoerceFloat(); rok {
 				return numericResult(ln+rn, l, r)
 			}
 		}
-		return VString(l.CoerceString() + r.CoerceString())
+		return VString(rt.concat(l.CoerceString(), r.CoerceString()))
 	case "-":
 		if ln, lok := l.CoerceFloat(); lok {
 			if rn, rok := r.CoerceFloat(); rok {
@@ -186,4 +187,35 @@ func vbaLike(s, pattern string) bool {
 	re := likeReplacer.Replace(pattern)
 	matched, err := regexp.MatchString(`(?is)^`+re+`$`, s)
 	return err == nil && matched
+}
+
+// concat returns a + b. Loops that build a string one piece at a time
+// ("s = s & Chr(x)") copied the whole string on every iteration, which is
+// quadratic and, with several analyses in parallel, saturates memory
+// bandwidth. When a is the full content of a buffer that an earlier concat of
+// this interpreter created, b is appended into the buffer's spare capacity
+// instead. Bytes already part of a string are never written again, so other
+// copies of a (and strings sliced from it) are unaffected.
+func (rt *Interp) concat(a, b string) string {
+	n := len(a) + len(b)
+	if n < 256 {
+		return a + b
+	}
+	if len(a) > 0 {
+		p := unsafe.StringData(a)
+		if buf, ok := rt.concatBufs[p]; ok && len(buf) == len(a) && cap(buf)-len(buf) >= len(b) {
+			buf = append(buf, b...)
+			rt.concatBufs[p] = buf
+			return unsafe.String(p, len(buf))
+		}
+	}
+	buf := make([]byte, n, 2*n)
+	copy(buf, a)
+	copy(buf[len(a):], b)
+	if rt.concatBufs == nil || len(rt.concatBufs) >= 16 {
+		rt.concatBufs = map[*byte][]byte{}
+	}
+	p := &buf[0]
+	rt.concatBufs[p] = buf
+	return unsafe.String(p, n)
 }

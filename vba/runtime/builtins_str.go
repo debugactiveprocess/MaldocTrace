@@ -3,6 +3,8 @@ package runtime
 import (
 	"strconv"
 	"strings"
+	"unicode/utf8"
+	"unsafe"
 
 	"github.com/debugactiveprocess/MaldocTrace/vba/lexer"
 )
@@ -14,52 +16,109 @@ func builtinMid(rt *Interp, args []Value, _ lexer.Pos) Value {
 	if v, ok := argInt(args, 2); ok {
 		ln = v
 	}
-	rr := []rune(s)
 	if start < 1 {
 		start = 1
 	}
 	start--
-	if start >= int64(len(rr)) {
+	n := rt.runeLen(s)
+	if start >= n {
 		return VString("")
 	}
-	end := int64(len(rr))
+	end := n
 	if ln >= 0 && start+ln < end {
 		end = start + ln
 	}
-	return VString(string(rr[start:end]))
+	return VString(rt.runeSlice(s, start, end))
 }
 
 func builtinLeft(rt *Interp, args []Value, _ lexer.Pos) Value {
 	s := argStr(args, 0)
 	n, _ := argInt(args, 1)
-	return VString(string(leftRunes([]rune(s), n)))
-}
-
-func leftRunes(rr []rune, n int64) []rune {
 	if n < 0 {
-		return nil
+		return VString("")
 	}
-	if int64(len(rr)) < n {
-		n = int64(len(rr))
-	}
-	return rr[:n]
+	return VString(rt.runeSlice(s, 0, min(n, rt.runeLen(s))))
 }
 
 func builtinRight(rt *Interp, args []Value, _ lexer.Pos) Value {
 	s := argStr(args, 0)
 	n, _ := argInt(args, 1)
-	rr := []rune(s)
 	if n < 0 {
 		return VString("")
 	}
-	if int64(len(rr)) < n {
-		n = int64(len(rr))
+	total := rt.runeLen(s)
+	if total < n {
+		n = total
 	}
-	return VString(string(rr[int64(len(rr))-n:]))
+	return VString(rt.runeSlice(s, total-n, total))
 }
 
 func builtinLen(rt *Interp, args []Value, _ lexer.Pos) Value {
-	return VInt(int64(len([]rune(argStr(args, 0)))))
+	return VInt(rt.runeLen(argStr(args, 0)))
+}
+
+// Decoding loops call Mid, Len and InStr once per character of the same large
+// string. Converting it to []rune on every call made them quadratic in time and
+// in garbage, so character positions are computed in place, with an O(1) path
+// for ASCII text: whether a string is ASCII is remembered for the last large
+// string checked (strings are immutable, so its data pointer and length
+// identify it).
+func (rt *Interp) isASCII(s string) bool {
+	if len(s) < 256 {
+		return asciiOnly(s)
+	}
+	p := unsafe.StringData(s)
+	if rt.asciiPtr == p && rt.asciiLen == len(s) {
+		return rt.asciiOK
+	}
+	ok := asciiOnly(s)
+	rt.asciiPtr, rt.asciiLen, rt.asciiOK = p, len(s), ok
+	return ok
+}
+
+func asciiOnly(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+// runeLen is len([]rune(s)).
+func (rt *Interp) runeLen(s string) int64 {
+	if rt.isASCII(s) {
+		return int64(len(s))
+	}
+	return int64(utf8.RuneCountInString(s))
+}
+
+// runeOffset is the byte offset of the character at index i (0-based) of s,
+// or len(s) past the end.
+func (rt *Interp) runeOffset(s string, i int64) int {
+	if rt.isASCII(s) {
+		return int(min(i, int64(len(s))))
+	}
+	n := int64(0)
+	for off := range s {
+		if n == i {
+			return off
+		}
+		n++
+	}
+	return len(s)
+}
+
+// runeSlice is string([]rune(s)[start:end]) for 0 <= start <= end <= runeLen(s).
+func (rt *Interp) runeSlice(s string, start, end int64) string {
+	if rt.isASCII(s) {
+		return s[start:end]
+	}
+	sub := s[rt.runeOffset(s, start):rt.runeOffset(s, end)]
+	if !utf8.ValidString(sub) {
+		sub = string([]rune(sub)) // invalid bytes become U+FFFD, as []rune does
+	}
+	return sub
 }
 
 func builtinTrim(rt *Interp, args []Value, _ lexer.Pos) Value {
@@ -89,18 +148,19 @@ func builtinInStr(rt *Interp, args []Value, _ lexer.Pos) Value {
 	}
 	s := argStr(args, idx)
 	sub := argStr(args, idx+1)
-	rr := []rune(s)
 	if start < 1 {
 		start = 1
 	}
-	if start > int64(len(rr)) {
+	if start > rt.runeLen(s) {
 		return VInt(0)
 	}
-	pos := strings.Index(string(rr[start-1:]), sub)
+	tail := s[rt.runeOffset(s, start-1):]
+	pos := strings.Index(tail, sub)
 	if pos < 0 {
 		return VInt(0)
 	}
-	return VInt(start + int64(pos))
+	// A character position, not a byte offset.
+	return VInt(start + rt.runeLen(tail[:pos]))
 }
 
 func builtinCStr(rt *Interp, args []Value, _ lexer.Pos) Value {

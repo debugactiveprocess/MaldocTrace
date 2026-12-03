@@ -17,7 +17,9 @@ type Finding struct {
 }
 
 var (
-	reURL  = regexp.MustCompile(`(?i)\b(?:https?|ftp)://[^\s"'<>),\]|^]+`)
+	// Typographic quotes end a URL too: PowerShell accepts them as string
+	// delimiters and droppers use them ("http://host/x.ps1").
+	reURL  = regexp.MustCompile(`(?i)\b(?:https?|ftp)://[^\s"'<>),\]|^\x{201C}\x{201D}\x{201E}\x{2018}\x{2019}]+`)
 	reIP   = regexp.MustCompile(`\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b`)
 	reDom  = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|ru|info|biz|io|xyz|top|pw|tk|ml|ga|cf|gq|shop|club|online|site|cc|co|me|us|uk|de|fr|it|es|nl|eu|su|kz|ua|by|pl|cz|ro|vn|in|cn|jp|kr|tw|nz|au|br|ar|mx|tr|ir|il|ng|za|ke)\b`)
 	reReg  = regexp.MustCompile(`(?i)\b(?:HKEY(?:_[A-Z0-9_]+)+|HK(?:CU|LM|CR|U|CC|DD|PD))\s*(?:\\|\\\\)?[\\/][^\s"'<>,\]]+`)
@@ -48,7 +50,16 @@ func Scan(text string) []Finding {
 			out = append(out, Finding{Type: "ipv4", Value: m, Evidence: m})
 		}
 	}
-	for _, m := range reDom.FindAllString(text, -1) {
+	for _, loc := range reDom.FindAllStringIndex(text, -1) {
+		// URL-encoded text ("https%3A%2F%2Fhost.example") puts the two hex
+		// digits of the escape in front of the host name.
+		if loc[0] > 0 && text[loc[0]-1] == '%' && loc[1]-loc[0] > 3 && isHexDigit(text[loc[0]]) && isHexDigit(text[loc[0]+1]) {
+			loc[0] += 2
+		}
+		m := text[loc[0]:loc[1]]
+		if !plausibleDomain(text, loc[0], loc[1]) {
+			continue
+		}
 		out = append(out, Finding{Type: "domain", Value: strings.ToLower(m), Evidence: m})
 	}
 	for _, m := range reReg.FindAllString(text, -1) {
@@ -70,6 +81,69 @@ func Scan(text string) []Finding {
 		}
 	}
 	return out
+}
+
+// plausibleDomain rejects domain-shaped matches that are not host names:
+//   - .NET and other dotted identifiers (System.Net, System.IO,
+//     system.net.webclient), recognised by mixed case or by a following
+//     ".identifier";
+//   - fragments of Base64, hex or junk text (q.Es, uO.CO, kWn2SUOz.by), which
+//     mix case at random or sit inside a long run of encoding characters.
+//
+// Host names in scripts are written in one case (or capitalised once, as in
+// "Example.com"); a one-character label is accepted only in lower case (t.co).
+func plausibleDomain(text string, start, end int) bool {
+	m := text[start:end]
+	low, up := strings.ToLower(m), strings.ToUpper(m)
+	title := len(m) > 1 && m[:1] == strings.ToUpper(m[:1]) && m[1:] == strings.ToLower(m[1:])
+	if m != low && m != up && !title {
+		return false
+	}
+	if m != low {
+		labels := strings.Split(m, ".")
+		for _, label := range labels {
+			if len(label) == 1 {
+				return false
+			}
+		}
+		// "N7.KR", "S3.UA": upper-case two-character names come from junk.
+		if len(labels) == 2 && len(labels[0]) <= 2 {
+			return false
+		}
+	}
+	// Junk text (random punctuation around the match) is not code.
+	junk := 0
+	for i := max(0, start-24); i < min(len(text), end+24); i++ {
+		if strings.IndexByte("{}[]|\\^~$#@!*<>`", text[i]) >= 0 {
+			junk++
+		}
+	}
+	if junk >= 6 {
+		return false
+	}
+	// Part of a longer dotted name that does not end in a known TLD.
+	if end+1 < len(text) && text[end] == '.' && isIdentStart(text[end+1]) {
+		return false
+	}
+	// Inside a long token of Base64 / hex characters.
+	l, r := start, end
+	for l > 0 && isB64(text[l-1]) {
+		l--
+	}
+	for r < len(text) && isB64(text[r]) {
+		r++
+	}
+	return r-l < 64
+}
+
+func isIdentStart(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'
+}
+
+func isB64(c byte) bool {
+	// '/' and '.' are left out so that a host inside a long URL is not
+	// mistaken for part of an encoded run.
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '+' || c == '=' || c == '-' || c == '_'
 }
 
 var reEmbeddedScheme = regexp.MustCompile(`(?i)(?:https?|ftp)://`)
@@ -153,4 +227,8 @@ func Dedupe(items []Finding) []Finding {
 		out = append(out, f)
 	}
 	return out
+}
+
+func isHexDigit(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }
