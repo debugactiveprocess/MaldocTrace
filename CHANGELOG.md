@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+Macro viruses and self-decrypting macros are emulated through the VBE object model, RTF and `.docx` droppers that hid their objects are extracted again, PowerShell started through `cmd /c` is decoded, and the default step budget is now 10 million steps, so script loaders reach their second stage. Tested on the 2026 MalwareBazaar corpus (1,021 files) and 245 recent samples: 17 verdicts go up and none go down.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_0.7.0_windows_amd64.zip`, `maldocTrace_0.7.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_0.7.0_linux_amd64.tar.gz`, `maldocTrace_0.7.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_0.7.0_darwin_amd64.tar.gz`, `maldocTrace_0.7.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`): the wheels contain these same binaries.
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **Self-modifying and self-replicating macros** (classic Word macro viruses, self-decrypting macros). The VBE object model is emulated: `VBProject.VBComponents(...).CodeModule` with `Lines`, `CountOfLines`, `Find`, `ReplaceLine`, `InsertLines`, `DeleteLines` and `AddFromString`, over the module's real source and an empty `Normal.dotm` (`NormalTemplate`). A macro that decrypts its own body and then calls it runs the decrypted code, and the decrypted lines are reported as decoded strings. Writes are reported as `vba_code_write` events, or as `vba_template_infection` events when they go into the global template. `Options.VirusProtection` / `SaveNormalPrompt` set to False are reported as `security_setting_disabled`. A code block inserted into a module (the copy a virus writes into `Normal.dotm`) is kept whole as an artifact of type `VBA source (code module)`, with its SHA-256 also on the event (`extra.artifact`, `extra.sha256`), and `--dump-payloads` saves it as `.txt`. In text output, code-write events are summarised on one line, and a new **Code revealed at run time** section lists the lines the macro decrypted or generated, with their line numbers. Each module that revealed code is also delivered **decoded**: its source at the moment most of it was rewritten (the decrypted body in place, before the macro wipes it again), as an artifact that `--dump-payloads` saves. When that is the very copy the virus wrote into `Normal.dotm`, the same artifact says so instead of a duplicate.
@@ -338,7 +354,8 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.7.0
 [0.6.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.6.0
 [0.5.1]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.5.1
 [0.5.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.5.0

@@ -1,7 +1,7 @@
 """Build platform wheels that ship the MaldocTrace release binaries.
 
 Usage:
-    python python/build_wheels.py --version 0.6.0 --dist dist --out wheels
+    python python/build_wheels.py --version 0.7.0 --dist dist --out wheels
 
 ``--dist`` holds the release archives produced by the release workflow
 (maldocTrace_<version>_<goos>_<goarch>.zip / .tar.gz). For each one a wheel

@@ -1,3 +1,12 @@
+maldoctrace (0.7.0-0kali1) kali-dev; urgency=medium
+
+  * New upstream release: self-modifying and self-replicating macros are
+    emulated through the VBE object model, RTF OLE packages and padded
+    altChunk imports are extracted, PowerShell behind cmd /c is decoded,
+    and the default step budget is 10 million. See CHANGELOG.md.
+
+ -- Ialle Teixeira <49375302+debugactiveprocess@users.noreply.github.com>  Thu, 03 Dec 2026 12:00:00 -0300
+
 maldoctrace (0.6.0-0kali1) kali-dev; urgency=medium
 
   * New upstream release: OneNote droppers are followed through their
