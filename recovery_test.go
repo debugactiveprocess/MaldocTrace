@@ -84,3 +84,18 @@ func TestPrecedenceAndArrays(t *testing.T) {
 		t.Fatalf("commands=%+v diagnostics=%+v", r.Commands, r.Diagnostics)
 	}
 }
+
+// A loader cut short by the step budget must say so in the verdict reasons:
+// the stage it had not decoded yet may be the one that matters.
+func TestStepBudgetReason(t *testing.T) {
+	r := AnalyzeVBA("Sub AutoOpen()\nDim s\nDo\ns = s & \"A\"\nLoop\nEnd Sub", "budget.bas", Options{RuntimeLimits: runtime.Limits{MaxSteps: 50, MaxLoopIterations: 1000, MaxCallDepth: 5}})
+	found := false
+	for _, reason := range r.VerdictReasons {
+		if strings.Contains(reason, "step budget") && strings.Contains(reason, "--max-steps") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no step-budget reason: %v / %+v", r.VerdictReasons, r.Diagnostics)
+	}
+}

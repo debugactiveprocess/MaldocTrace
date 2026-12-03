@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/debugactiveprocess/MaldocTrace/report"
+	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 )
 
 // Verdict thresholds on the 0-100 risk score.
@@ -25,6 +26,7 @@ var attackFindings = map[string]bool{
 	"xlm_auto_open":           true,
 	"external_web_query":      true,
 	"browser_object_url":      true,
+	"vba_self_replication":    true,
 }
 
 // lureFindings are phishing lures (no code, but a click or scan away from
@@ -145,6 +147,14 @@ func computeVerdict(r *report.Report) {
 		score = 100
 	}
 	r.RiskScore = score
+	for _, d := range r.Diagnostics {
+		if strings.HasPrefix(d.Message, runtime.StepBudgetNote) {
+			// A loader cut short in its decoding loop has not written its next
+			// stage yet: what is missing may be the most important part.
+			reasons = append(reasons, "emulation stopped at the step budget before the end of the script: decoded stages may be missing (rerun with a larger --max-steps or --timeout)")
+			break
+		}
+	}
 	r.VerdictReasons = reasons
 	incomplete := r.Status != "complete" || len(r.LimitsHit) > 0 || r.Macros == "unknown" ||
 		(r.Encrypted && (r.Decryption == nil || !r.Decryption.Decrypted))

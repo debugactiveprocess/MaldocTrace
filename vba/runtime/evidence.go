@@ -30,9 +30,17 @@ func (rt *Interp) tick() bool {
 		return false
 	}
 	if rt.steps >= rt.lim.MaxSteps {
-		rt.note("max step budget reached")
+		rt.note(fmt.Sprintf("%s (%d steps): the emulation stopped early, possibly inside a decoding loop; rerun with a larger --max-steps", StepBudgetNote, rt.lim.MaxSteps))
 		rt.halted = true
 		return false
+	}
+	if rt.pool != nil {
+		if rt.pool.Used >= rt.pool.Max {
+			rt.note(fmt.Sprintf("%s (%d steps shared by all modules): the emulation stopped early, possibly inside a decoding loop; rerun with a larger --max-steps", StepBudgetNote, rt.pool.Max))
+			rt.halted = true
+			return false
+		}
+		rt.pool.Used++
 	}
 	rt.steps++
 	return true

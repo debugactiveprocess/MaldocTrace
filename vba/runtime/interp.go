@@ -55,10 +55,16 @@ type Limits struct {
 	MaxCallDepth      int
 }
 
-// DefaultLimits returns interpreter limits for interactive use.
+// DefaultLimits returns interpreter limits for interactive use. The step
+// budget is generous on purpose: script loaders decode their next stage one
+// character at a time (Mid/Asc/concatenation over hundreds of KB of Base64),
+// which takes several million steps; the wall-clock timeout is the real bound.
 func DefaultLimits() Limits {
-	return Limits{MaxSteps: 1_000_000, MaxLoopIterations: 100_000, MaxCallDepth: 200}
+	return Limits{MaxSteps: 10_000_000, MaxLoopIterations: 100_000, MaxCallDepth: 200}
 }
+
+// StepBudgetNote is the diagnostic recorded when the step budget runs out.
+const StepBudgetNote = "max step budget reached"
 
 type arrayData struct {
 	lower int64
@@ -81,6 +87,7 @@ type Interp struct {
 	withStack      []Value
 	lim            Limits
 	steps          int
+	pool           *StepPool
 	depth          int
 	curModule      string
 	curProc        string
@@ -91,6 +98,15 @@ type Interp struct {
 	// speculateUnknown explores If branches with unresolved conditions.
 	speculateUnknown bool
 	notes            []string
+	source           SourceProvider
+	sourceVer        int
+	reloads          int
+	// isASCII cache for the last large string (see builtins_str.go).
+	asciiPtr *byte
+	asciiLen int
+	asciiOK  bool
+	// Append buffers of large concatenation results (see concat).
+	concatBufs map[*byte][]byte
 }
 
 // New creates an interpreter for one module's parsed AST.
@@ -128,7 +144,17 @@ func New(mod *ast.Module, moduleName string, host Host, lim Limits) *Interp {
 func (rt *Interp) SetSpeculative(on bool) { rt.speculateUnknown = on }
 
 // StepExceeded reports whether the instruction budget is exhausted.
-func (rt *Interp) StepExceeded() bool { return rt.steps >= rt.lim.MaxSteps }
+func (rt *Interp) StepExceeded() bool {
+	return rt.steps >= rt.lim.MaxSteps || (rt.pool != nil && rt.pool.Used >= rt.pool.Max)
+}
+
+// StepPool is a step budget shared by every interpreter of one analysis (one
+// per VBA module), so that a project with many modules cannot multiply the
+// per-module budget into an unbounded run.
+type StepPool struct{ Used, Max int }
+
+// SetStepPool makes the interpreter draw its steps from pool as well.
+func (rt *Interp) SetStepPool(pool *StepPool) { rt.pool = pool }
 
 // Steps returns the number of executed statements/expressions.
 func (rt *Interp) Steps() int { return rt.steps }
@@ -149,11 +175,11 @@ func (rt *Interp) RunModule(body []ast.Stmt) {
 func (rt *Interp) WasCalled(name string) bool { return rt.called[strings.ToLower(name)] }
 
 // HasProc reports whether the module defines a procedure of that name.
-func (rt *Interp) HasProc(name string) bool { return rt.procs[strings.ToLower(name)] != nil }
+func (rt *Interp) HasProc(name string) bool { return rt.lookupProc(name) != nil }
 
 // CallProc invokes a named procedure with arguments.
 func (rt *Interp) CallProc(name string, args []Value) Value {
-	proc := rt.procs[strings.ToLower(name)]
+	proc := rt.lookupProc(name)
 	if proc == nil {
 		return VUnknown
 	}

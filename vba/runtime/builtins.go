@@ -56,7 +56,7 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 			}
 			return b(rt, args, c.Pos())
 		}
-		if proc := rt.procs[name]; proc != nil {
+		if proc := rt.lookupProc(name); proc != nil {
 			if proc.Kind == ast.ProcFunction {
 				return rt.callProcRef(proc, args, c.Args)
 			}
