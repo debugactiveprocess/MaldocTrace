@@ -23,7 +23,7 @@ func runAnalyze(args []string) error {
 	recursive := fs.Bool("recursive", false, "recurse into directories")
 	workers := fs.Int("workers", goruntime.NumCPU(), "parallel worker count")
 	timeout := fs.Duration("timeout", 120*time.Second, "per-file analysis timeout")
-	maxSteps := fs.Int("max-steps", varuntime.DefaultLimits().MaxSteps, "interpreter step budget per module")
+	maxSteps := fs.Int("max-steps", varuntime.DefaultLimits().MaxSteps, "interpreter step budget, shared by all the VBA modules of a file")
 	inputFormat := fs.String("input-format", "", "force input format (vba)")
 	showStrings := fs.Bool("show-strings", false, "text format: list reconstructed strings (deduplicated, with provenance)")
 	var passwords stringList

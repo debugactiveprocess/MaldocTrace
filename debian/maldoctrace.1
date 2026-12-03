@@ -1,4 +1,4 @@
-.TH MALDOCTRACE 1 "November 2026" "maldoctrace 0.6.0" "User Commands"
+.TH MALDOCTRACE 1 "December 2026" "maldoctrace 0.7.0" "User Commands"
 .SH NAME
 maldoctrace \- analyze malicious Office documents by emulating VBA and Excel 4.0 macros
 .SH SYNOPSIS
@@ -59,7 +59,7 @@ Output format (default: text). jsonl prints one JSON object per file.
 Per-file analysis timeout, for example 30s (default: 2m0s).
 .TP
 .BI \-\-max\-steps " N"
-Interpreter step budget per module (default: 1000000).
+Interpreter step budget, shared by all the VBA modules of a file (default: 10000000).
 .TP
 .BI \-\-input\-format " vba"
 Treat the input as plain VBA source text.
