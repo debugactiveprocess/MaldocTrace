@@ -39,6 +39,10 @@ type NamedCaller interface {
 // calls are not reported as unsupported.
 type MethodModeler interface{ ModelsMethod(name string) bool }
 
+// IndexSetter is implemented by objects whose default member can be assigned
+// with arguments: d(key) = value on a Scripting.Dictionary.
+type IndexSetter interface{ SetIndexed(args []Value, v Value) }
+
 // Host is the boundary between the interpreter and the virtual outside world.
 // Implementations must not perform real effects.
 type Host interface {
@@ -94,7 +98,13 @@ type Interp struct {
 	speculate      bool
 	onErr          bool
 	exited         bool
-	execDepth      int
+	// exitWhat is the block an Exit statement leaves ("for", "do",
+	// "function", "sub", "property"; "" for End).
+	exitWhat  string
+	classes   map[string]*classInfo
+	clock     int // simulated seconds elapsed (Timer, Now)
+	me        []*ClassInstance
+	execDepth int
 	// speculateUnknown explores If branches with unresolved conditions.
 	speculateUnknown bool
 	notes            []string
@@ -135,6 +145,12 @@ func New(mod *ast.Module, moduleName string, host Host, lim Limits) *Interp {
 	}
 	for _, d := range mod.Decls {
 		rt.decls[strings.ToLower(d.Name)] = d
+	}
+	for _, c := range mod.Classes {
+		if rt.classes == nil {
+			rt.classes = map[string]*classInfo{}
+		}
+		rt.classes[strings.ToLower(c.Name)] = newClassInfo(c)
 	}
 	return rt
 }
@@ -261,11 +277,12 @@ func (rt *Interp) callProcRef(proc *ast.Proc, args []Value, argExprs []ast.Expr)
 		rt.exec(s)
 		if rt.exited {
 			rt.exited = false
+			rt.exitWhat = ""
 			break
 		}
 	}
 	ret := VEmpty
-	if proc.Kind == ast.ProcFunction {
+	if proc.Kind == ast.ProcFunction || proc.Kind == ast.ProcProperty && proc.PropKind != "let" && proc.PropKind != "set" {
 		if v, ok := scope[strings.ToLower(proc.Name)]; ok {
 			ret = v
 		}

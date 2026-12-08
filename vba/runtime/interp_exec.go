@@ -7,7 +7,7 @@ import (
 )
 
 func (rt *Interp) exec(s ast.Stmt) {
-	if !rt.tick() {
+	if rt.exited || !rt.tick() {
 		return
 	}
 	switch st := s.(type) {
@@ -69,6 +69,7 @@ func (rt *Interp) exec(s ast.Stmt) {
 		rt.execDo(st)
 	case *ast.Exit:
 		rt.exited = true
+		rt.exitWhat = st.What
 	case *ast.OnError:
 		rt.onErr = st.ResumeNext
 	case *ast.With:
@@ -79,6 +80,7 @@ func (rt *Interp) exec(s ast.Stmt) {
 		rt.withStack = rt.withStack[:len(rt.withStack)-1]
 	case *ast.End:
 		rt.exited = true
+		rt.exitWhat = "end"
 	case *ast.Goto, *ast.Resume, *ast.Label:
 		rt.note("unsupported control flow (GoTo/Resume/label) ignored")
 	case *ast.Stop:
@@ -197,7 +199,7 @@ func (rt *Interp) execFor(f *ast.For) {
 		for _, s := range f.Body {
 			rt.exec(s)
 			if rt.exited {
-				rt.exited = false
+				rt.leaveLoop("for")
 				return
 			}
 		}
@@ -226,7 +228,7 @@ func (rt *Interp) execForEach(f *ast.ForEach) {
 		for _, s := range f.Body {
 			rt.exec(s)
 			if rt.exited {
-				rt.exited = false
+				rt.leaveLoop("for")
 				return
 			}
 		}
@@ -244,7 +246,7 @@ func (rt *Interp) execWhile(w *ast.While) {
 		for _, s := range w.Body {
 			rt.exec(s)
 			if rt.exited {
-				rt.exited = false
+				rt.leaveLoop("while")
 				return
 			}
 		}
@@ -269,7 +271,7 @@ func (rt *Interp) execDo(d *ast.DoLoop) {
 		for _, s := range d.Body {
 			rt.exec(s)
 			if rt.exited {
-				rt.exited = false
+				rt.leaveLoop("do")
 				loopExit = true
 				break
 			}
@@ -316,4 +318,14 @@ func (rt *Interp) valuesEqual(a, b Value) bool {
 		}
 	}
 	return strings.EqualFold(a.CoerceString(), b.CoerceString())
+}
+
+// leaveLoop ends a loop after an Exit statement: Exit For / Exit Do is
+// consumed by its loop, while Exit Function / Exit Sub / End keeps
+// propagating up to the procedure.
+func (rt *Interp) leaveLoop(kind string) {
+	if rt.exitWhat == kind {
+		rt.exited = false
+		rt.exitWhat = ""
+	}
 }

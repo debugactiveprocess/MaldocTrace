@@ -72,7 +72,11 @@ func (p *parser) parseStmt() ast.Stmt {
 			p.advance()
 			return p.parseCallStmt()
 		default:
-			if isUnrecognisedStatementKeyword(low) {
+			// "Name = x", "Width = 5": a variable or property named like a
+			// statement keyword is assigned, not a Name/Width statement.
+			next := p.peek(1)
+			assigned := next.Kind == lexer.Op && (next.Text == "=" || next.Text == ".")
+			if isUnrecognisedStatementKeyword(low) && !assigned {
 				p.skipLine()
 				return &ast.Noop{At: ast.At{P: t.Pos}, Text: low}
 			}

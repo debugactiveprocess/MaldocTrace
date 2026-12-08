@@ -65,10 +65,10 @@ func (p *parser) skipEndTerm(words ...string) {
 
 func (p *parser) parseProc(kind ast.ProcKind) *ast.Proc {
 	t := p.advance()
-	if kind == ast.ProcProperty && (isWord(p.cur(), "Get") || isWord(p.cur(), "Let") || isWord(p.cur(), "Set")) {
-		p.advance()
-	}
 	proc := &ast.Proc{At: ast.At{P: t.Pos}, Kind: kind}
+	if kind == ast.ProcProperty && (isWord(p.cur(), "Get") || isWord(p.cur(), "Let") || isWord(p.cur(), "Set")) {
+		proc.PropKind = strings.ToLower(p.advance().Text)
+	}
 	if p.cur().Kind == lexer.Ident {
 		proc.Name = p.advance().Text
 	}

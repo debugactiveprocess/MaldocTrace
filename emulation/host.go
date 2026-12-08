@@ -7,6 +7,7 @@
 package emulation
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
@@ -44,6 +45,8 @@ type Host struct {
 	xlm          *xlmEngine
 	xlmWrites    []XLMWrite
 	textFiles    map[string]*strings.Builder
+	textPaths    map[string]string // original spelling of each text file path
+	closedText   map[string]string // content already reported by Close
 	// VBE model: virtual code modules and the writes made through them.
 	docModules      []*CodeModule
 	normalModules   []*CodeModule
@@ -51,6 +54,12 @@ type Host struct {
 	codeInserts     []CodeInsert
 	codeWriteEvents map[string]*runtime.Event
 	options         map[string]runtime.Value
+	// WSH context: the script's path and arguments, and files it can read.
+	script    ScriptContext
+	readable  map[string]string
+	selfReads map[string]int
+	// eventLimitNoted is set once MaxEvents is reached.
+	eventLimitNoted bool
 }
 
 // NewHost creates an emulation host.
@@ -102,7 +111,32 @@ func (h *Host) Record(e *runtime.Event) {
 			e.CallChain = append(e.CallChain, frame.Module+"."+frame.Proc)
 		}
 	}
+	if len(h.events) >= MaxEvents {
+		// A loop that records an event per iteration must not exhaust
+		// memory (a batch runs many files in one process). Past the limit
+		// only the events that carry results are kept.
+		if !h.eventLimitNoted {
+			h.eventLimitNoted = true
+			h.Note(fmt.Sprintf("event limit reached (%d): later simulated operations are not all recorded", MaxEvents))
+		}
+		if !keyEvent[e.Type] || len(h.events) >= MaxEvents+maxKeyEvents {
+			return
+		}
+	}
 	h.events = append(h.events, e)
+}
+
+// MaxEvents bounds the simulated operations recorded for one analysis.
+const MaxEvents = 20000
+
+// maxKeyEvents is the room left past MaxEvents for events that carry
+// results: commands, written files, downloads.
+const maxKeyEvents = 2000
+
+var keyEvent = map[string]bool{
+	"wscript_shell_run": true, "wscript_shell_exec": true, "shell": true, "shell_execute": true,
+	"wmi_process_create": true, "file_close": true, "file_write": true, "http_open": true, "http_send": true,
+	"script_add_code": true, "script_execute_statement": true, "api_call": true, "vba_code_write": true,
 }
 
 // Note implements runtime.Host.
@@ -133,6 +167,8 @@ func (h *Host) CreateObject(progID string) runtime.Value {
 		return runtime.VObject(&xmlDOM{h: h})
 	case "msscriptcontrol.scriptcontrol", "msscriptcontrol.scriptcontrol.1", "scriptcontrol":
 		return runtime.VObject(&scriptControl{h: h})
+	case "scripting.dictionary":
+		return runtime.VObject(newDictionary())
 	}
 	// Unknown ProgID: record an observation and return a generic object that
 	// still captures method calls (so nothing is silently swallowed).
