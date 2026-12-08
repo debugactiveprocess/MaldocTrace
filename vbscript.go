@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"strings"
 
+	"github.com/debugactiveprocess/MaldocTrace/emulation"
 	"github.com/debugactiveprocess/MaldocTrace/extractor"
+	"github.com/debugactiveprocess/MaldocTrace/payload"
 	"github.com/debugactiveprocess/MaldocTrace/report"
 	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 )
@@ -47,6 +49,7 @@ func AnalyzeVBScript(ctx context.Context, text, name string, opts Options) *repo
 	}
 	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
+	runStage(r, "static", func() { detectCommentPayload(r, "Script", text) })
 	runStage(r, "emulation", func() { runEmulation(ctx, synthetic, r, opts) })
 	if r.Status != "failed" && (len(r.Diagnostics) > 0 || len(r.LimitsHit) > 0) {
 		r.Status = "partial"
@@ -134,4 +137,77 @@ func nextScriptStage(cr *report.Report, written []report.Artifact, seen map[stri
 		}
 	}
 	return report.Artifact{}, false
+}
+
+// followScriptStages follows, for a Windows Script Host file analysed on its
+// own, the scripts it writes and launches with wscript/cscript: each stage is
+// emulated as a child report, with WScript.ScriptFullName set to the path it
+// was written to, WScript.Arguments taken from the launch command, and the
+// previous stages' files readable (loaders pass their own path so the next
+// stage can read the payload hidden in their comment lines).
+func followScriptStages(ctx context.Context, r *report.Report, text string, opts Options) {
+	files := map[string]string{emulation.DefaultScriptPath: text}
+	if opts.Script != nil {
+		for p, t := range opts.Script.Files {
+			files[p] = t
+		}
+	}
+	sum := sha256.Sum256([]byte(text))
+	seen := map[string]bool{hex.EncodeToString(sum[:]): true}
+	var written []report.Artifact
+	cur := r
+	for stage := 0; stage < maxScriptStages && ctx.Err() == nil; stage++ {
+		for _, a := range cur.Artifacts {
+			if a.Discovery == "observed" && len(a.Raw) > 0 && !seen[a.SHA256] {
+				written = append(written, a)
+				files[a.Path] = scriptText(a.Raw)
+			}
+		}
+		a, ok := nextScriptStage(cur, written, seen)
+		if !ok {
+			return
+		}
+		seen[a.SHA256] = true
+		next := scriptText(a.Raw)
+		if !isVBScriptSource("VBScript script", next) {
+			return
+		}
+		sc := &emulation.ScriptContext{Path: a.Path, Args: launchArgs(cur, a.Path), Files: map[string]string{}}
+		for p, t := range files {
+			sc.Files[p] = t
+		}
+		childOpts := opts
+		childOpts.Script = sc
+		cr := AnalyzeVBScript(ctx, next, r.File.Path+"!"+a.Path, childOpts)
+		cr.File.Name = a.Path
+		cur.Children = append(cur.Children, report.Child{Source: "script_stage", Name: a.Path, Report: cr})
+		cur = cr
+	}
+}
+
+// launchArgs returns the arguments given to the script at path in the
+// command that launched it ("wscript //B stage2.vbs C:\...\stage1.vbs").
+func launchArgs(r *report.Report, path string) []string {
+	p := strings.ToLower(path)
+	base := p[strings.LastIndexAny(p, `\/`)+1:]
+	for _, e := range r.Events {
+		switch e.Type {
+		case "wscript_shell_run", "wscript_shell_exec", "shell", "shell_execute", "wmi_process_create":
+		default:
+			continue
+		}
+		if len(e.Resolved) == 0 {
+			continue
+		}
+		argv, err := payload.SplitCommand(e.Resolved[0])
+		if err != nil {
+			continue
+		}
+		for i, tok := range argv {
+			if base != "" && strings.HasSuffix(strings.ToLower(tok), base) {
+				return argv[i+1:]
+			}
+		}
+	}
+	return nil
 }

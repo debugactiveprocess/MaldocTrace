@@ -126,7 +126,15 @@ func (o *fso) Call(name string, args []runtime.Value) runtime.Value {
 		return runtime.VObject(&folderObject{h: o.h, path: argString(args, 0)})
 	case "opentextfile", "createtextfile":
 		o.h.recStr("file_open", argString(args, 0), nil)
-		return runtime.VObject(&textStream{h: o.h, path: argString(args, 0)})
+		ts := &textStream{h: o.h, path: argString(args, 0)}
+		if strings.EqualFold(name, "opentextfile") {
+			// IOMode 1 (ForReading) is the default.
+			if mode, ok := argInt(args, 1); !ok || mode == 1 {
+				ts.reader = true
+				ts.text, _ = o.h.fileText(ts.path)
+			}
+		}
+		return runtime.VObject(ts)
 	case "copyfile":
 		o.h.rec("file_copy", args, nil)
 		return runtime.VEmpty

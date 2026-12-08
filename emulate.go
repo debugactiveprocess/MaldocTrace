@@ -67,6 +67,12 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 	}
 	host.SetWorkbook(res.Sheets, res.Names)
 	host.SetProperties(res.Properties)
+	if opts.Script != nil {
+		host.SetScript(*opts.Script)
+	} else if res.Format == extractor.FormatVBA && len(res.Modules) == 1 {
+		// A script file can read its own source back (WScript.ScriptFullName).
+		host.SetScript(emulation.ScriptContext{Files: map[string]string{emulation.DefaultScriptPath: string(res.Modules[0].CodeRaw)}})
+	}
 	for _, f := range res.Forms {
 		host.RegisterForm(f.Module, f.Name, f.Properties, f.Stream, f.Offset)
 		for _, value := range f.Properties {
@@ -153,6 +159,12 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 	}
 
 	reportCodeWrites(r, res, host)
+	host.FlushTextFiles()
+	for path, n := range host.SelfReads() {
+		if t, ok := host.FileText(path); ok && n >= minMarkedLines {
+			reportSelfRead(r, path, t, n)
+		}
+	}
 
 	for i, e := range host.Events() {
 		r.Events = append(r.Events, report.Event{

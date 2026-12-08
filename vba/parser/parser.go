@@ -119,6 +119,12 @@ func (p *parser) parseModule() {
 			case "end":
 				p.skipLine()
 				continue
+			case "class":
+				// VBScript "Class Name" on a line of its own.
+				if !hadModifier && p.peek(1).Kind == lexer.Ident && (p.peek(2).Kind == lexer.Newline || p.peek(2).Kind == lexer.EOF) {
+					p.mod.Classes = append(p.mod.Classes, p.parseClass())
+					continue
+				}
 			case "const", "dim", "enum", "type", "event", "implements":
 			default:
 				if hadModifier {

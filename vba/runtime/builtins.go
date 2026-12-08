@@ -41,7 +41,13 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 		if rt.isExecute(name) {
 			return rt.execute(name, c, args)
 		}
-		if b, ok := builtins[name]; ok {
+		if inst := rt.curInstance(); inst != nil {
+			// A procedure of the running instance called without "Me.".
+			if p := inst.cls.callable(name); p != nil {
+				return rt.callMethod(inst, p, args)
+			}
+		}
+		if b, ok := builtins[name]; ok && rt.lookupProc(name) == nil {
 			_, done := rt.callContext(c, args, "VBA", fn.Name)
 			defer done()
 			if name != "shell" && name != "createobject" && name != "getobject" {
@@ -51,13 +57,13 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 					}
 				}
 			}
-			if len(args) == 0 && name != "doevents" && name != "array" {
+			if len(args) == 0 && !zeroArgBuiltins[name] {
 				return NewUnknown("missing arguments for " + name)
 			}
 			return b(rt, args, c.Pos())
 		}
 		if proc := rt.lookupProc(name); proc != nil {
-			if proc.Kind == ast.ProcFunction {
+			if proc.Kind != ast.ProcSub {
 				return rt.callProcRef(proc, args, c.Args)
 			}
 			rt.callProcRef(proc, args, c.Args)
@@ -72,6 +78,11 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 				return v.Arr[n]
 			}
 			return NewUnknown("array index out of range")
+		}
+		if v, ok := rt.getVar(name); ok && v.Kind == KindObject {
+			// obj(args): the default member (Dictionary.Item, a class's
+			// Default property).
+			return v.Obj.Call("", args)
 		}
 		if rt.host != nil {
 			// Application-level globals used without a receiver, e.g.
@@ -106,6 +117,20 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 			return v
 		}
 		return rt.unresolved(c, args, ExprText(fn.Obj), fn.Name, "receiver unresolved: "+obj.CoerceString())
+	}
+	// x(...)(i): index the array, or call the default member of the object,
+	// that the inner expression returns (d.Keys()(i)).
+	base := rt.eval(c.Fn)
+	switch base.Kind {
+	case KindArray:
+		if len(args) == 1 {
+			if n, ok := args[0].CoerceInt(); ok && n >= 0 && n < int64(len(base.Arr)) {
+				return base.Arr[n]
+			}
+			return NewUnknown("array index out of range")
+		}
+	case KindObject:
+		return base.Obj.Call("", args)
 	}
 	return VUnknown
 }

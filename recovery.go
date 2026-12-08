@@ -3,6 +3,7 @@ package maldoctrace
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"github.com/debugactiveprocess/MaldocTrace/indicators"
@@ -132,6 +133,9 @@ func recoverCommands(r *report.Report) {
 			scanEvidence(r, lit.Text, "decoded_payload", p.ID, src)
 			r.DecodedPayloads = append(r.DecodedPayloads, p)
 		}
+		if len(argv) > 1 {
+			addDeobfuscatedPowerShell(r, strings.Join(argv[1:], " "), id, src, &total)
+		}
 		encoded, found, err := payload.EncodedArgument(argv)
 		if parseErr != nil {
 			err = parseErr
@@ -173,6 +177,9 @@ func recoverCommands(r *report.Report) {
 			scanEvidence(r, scanText, "decoded_payload", p.ID, src)
 		}
 		r.DecodedPayloads = append(r.DecodedPayloads, p)
+		if p.Status == "decoded" {
+			addDeobfuscatedPowerShell(r, p.Content, p.ID, src, &total)
+		}
 	}
 	followFileChains(r, &total)
 	recoverHexLiterals(r)
@@ -379,4 +386,80 @@ func finalizeReport(r *report.Report) {
 	}
 	r.Stats.IOCCount = len(r.IOCs)
 	computeVerdict(r)
+}
+
+// addDeobfuscatedPowerShell adds the statically deobfuscated form of a
+// PowerShell script (string decoder functions, iex through variables,
+// concatenation, -join, -f, [char], -replace) as a decoded payload, and
+// scans it for indicators.
+func addDeobfuscatedPowerShell(r *report.Report, script, derivedFrom string, src report.Source, total *int) {
+	d := payload.DeobfuscatePowerShell(script)
+	if !d.Strong() || *total >= 4*payload.MaxPayloadBytes {
+		// Concatenations alone are already folded in the normalized content.
+		return
+	}
+	sum := sha256.Sum256([]byte(d.Script))
+	p := report.DecodedPayload{ID: fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1), Kind: "PowerShell deobfuscated statically",
+		Category: "script", Language: "PowerShell", Content: d.Script, Raw: []byte(d.Script), DerivedFrom: derivedFrom,
+		Normalization: d.Techniques, Encoding: []string{}, Depth: 1, Status: "decoded", Size: len(d.Script), SHA256: hex.EncodeToString(sum[:])}
+	for _, t := range d.Techniques {
+		p.Facts = append(p.Facts, "undone: "+t)
+	}
+	if len(d.APIs) > 0 {
+		p.Facts = append(p.Facts, "Windows APIs: "+strings.Join(d.APIs, ", "))
+	}
+	*total += len(d.Script)
+	scanEvidence(r, d.Script, "decoded_payload", p.ID, src)
+	r.DecodedPayloads = append(r.DecodedPayloads, p)
+	addPowerShellFileStages(r, d.Script, p.ID, src, total)
+}
+
+// addPowerShellFileStages decodes the files a PowerShell script reads back
+// when the emulated macro or script wrote them: a GuLoader stage keeps the
+// next stage Base64-encoded in a file it dropped in %AppData%, and decodes it
+// from a fixed offset before running it with iex.
+func addPowerShellFileStages(r *report.Report, script, derivedFrom string, src report.Source, total *int) {
+	for _, fr := range payload.FileReads(script) {
+		if !fr.Base64 {
+			continue
+		}
+		var content []byte
+		for _, a := range r.Artifacts {
+			if strings.EqualFold(a.Path, fr.Path) && len(a.Raw) > 0 {
+				content = a.Raw
+			}
+		}
+		if content == nil {
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(content)))
+		if err != nil || fr.Offset >= len(raw) {
+			continue
+		}
+		raw = raw[fr.Offset:]
+		text := string(raw)
+		enc := []string{"Base64"}
+		if fr.Latin1 {
+			rs := make([]rune, len(raw))
+			for i, b := range raw {
+				rs[i] = rune(b)
+			}
+			text = string(rs)
+			enc = append(enc, "ISO-8859-1")
+		}
+		if *total >= 4*payload.MaxPayloadBytes {
+			return
+		}
+		sum := sha256.Sum256(raw)
+		kind := "script read back from " + fr.Path
+		if fr.Offset > 0 {
+			kind += fmt.Sprintf(" (from byte %d)", fr.Offset)
+		}
+		p := report.DecodedPayload{ID: fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1), Kind: kind, Category: "script", Language: "PowerShell",
+			Content: text, Raw: raw, DerivedFrom: derivedFrom, Encoding: enc, Depth: 2, Status: "decoded", Size: len(raw), SHA256: hex.EncodeToString(sum[:])}
+		*total += len(raw)
+		scanEvidence(r, text, "decoded_payload", p.ID, src)
+		r.DecodedPayloads = append(r.DecodedPayloads, p)
+		addDeobfuscatedPowerShell(r, text, p.ID, src, total)
+	}
 }

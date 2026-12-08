@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/debugactiveprocess/MaldocTrace/vba/ast"
@@ -20,11 +21,16 @@ func SplitVBScriptStatements(code string) string {
 	var b strings.Builder
 	b.Grow(len(code))
 	inStr, comment := false, false
+	keep := singleLineIf(code, 0)
 	for i := 0; i < len(code); i++ {
 		c := code[i]
 		switch {
 		case c == '\n' || c == '\r':
 			inStr, comment = false, false
+			keep = singleLineIf(code, i+1)
+		case keep:
+			// "If c Then a : b : Exit Function": the statements after Then
+			// all belong to the If, and the parser handles that line.
 		case comment:
 		case c == '"':
 			inStr = !inStr
@@ -38,6 +44,21 @@ func SplitVBScriptStatements(code string) string {
 		b.WriteByte(c)
 	}
 	return b.String()
+}
+
+var reSingleLineIf = regexp.MustCompile(`(?i)^[ \t]*(?:else)?if\b[^\r\n]*?\bthen[ \t]*[^ \t\r\n']`)
+
+// singleLineIf reports whether the line starting at i is a single-line If
+// (statements after Then on the same line).
+func singleLineIf(code string, i int) bool {
+	if i >= len(code) {
+		return false
+	}
+	end := strings.IndexAny(code[i:], "\r\n")
+	if end < 0 {
+		end = len(code) - i
+	}
+	return reSingleLineIf.MatchString(code[i : i+end])
 }
 
 // isExecute reports a call to VBScript's Execute / ExecuteGlobal statement

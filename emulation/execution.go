@@ -43,5 +43,11 @@ func (o *wmiObject) Call(n string, a []runtime.Value) runtime.Value {
 		o.h.rec("wmi_process_create", a, nil)
 		return runtime.VInt(0)
 	}
+	if !o.process {
+		switch strings.ToLower(n) {
+		case "instancesof", "execquery":
+			return o.h.wmiQuery(argString(a, 0))
+		}
+	}
 	return runtime.VUnknown
 }

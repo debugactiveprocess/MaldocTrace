@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Script loaders as first-class input** (#25). On 245 recent MalwareBazaar samples, 7 verdicts go up (three `.vbe`, a `.vbs`, a `.js` and two HTA droppers) and none go down; no verdict changes on the 2026 corpus.
+  - VBScript classes: `Class ... End Class` with member variables, `Sub`/`Function`, `Property Get`/`Let`/`Set` and `Default` members; `New`, `Me`, method calls with or without `Me.`, object identity with `Is`, and calls to an object's default member (`list(i)`, `d.Keys()(i)`). A simulated `Scripting.Dictionary` (`Add`, `Item`, `Exists`, `Keys`, `Items`, `Count`, `Remove`, `RemoveAll`, `CompareMode`). The second stage of the AgentTesla/AsyncRAT VBS builder, built around classes, went from unknown (20) to malicious (100), with its 32-bit PowerShell command and its scheduled-task persistence.
+  - Script stages of a `.vbs` file analysed on its own are followed: a script written and launched with `wscript`/`cscript` is emulated as a child report, with `WScript.ScriptFullName` set to its path, `WScript.Arguments` taken from the launch command, and the earlier stages' files readable. `FileSystemObject.OpenTextFile` streams read line by line (`ReadLine`, `AtEndOfStream`, `ReadAll`, `Read`, `SkipLine`), and text files a script never closes are still reported.
+  - `self_read_payload` finding (medium): a payload hidden in comment lines that share a marker (`'ht`, `'nc`, `'pp`), reported on the file that carries the lines and on the stage that reads them back. For the three AgentTesla/AsyncRAT reference loaders the second stage now rebuilds and decrypts that payload: the third stage, an 80 KB PowerShell script, is recovered as a file.
+  - Static PowerShell deobfuscation: string decoder functions (char skip with reversal, hex XOR with a constant) applied to their literals, `iex` through variables, `+`, `-join`, `-f`, `[char]`, `-replace` and `.Replace()` folding, with the Windows APIs of the result as payload facts. A PowerShell stage that reads back a Base64 file dropped by the script is decoded. On the GuLoader VBS stager of RFQ_240140, stages 2 and 3 are now recovered in readable form (registry Run persistence, `VirtualAlloc`, `NtProtectVirtualMemory`, `CallWindowProcA`, dynamic delegates).
+  - Simulated WMI queries (`InstancesOf`, `ExecQuery`): `Win32_Service`, `Win32_OperatingSystem`, `Win32_ComputerSystem`, `Win32_Process`, `Win32_NetworkAdapter`, `Win32_BIOS` and others answer as a fixed Windows 10 machine. The GuLoader stager builds "powershell" from a service display name and now takes its real branch.
+  - JavaScript produced by obfuscator.io (rotated string array, Base64 + RC4 decoder with a key per call site, decoder aliases): the strings are resolved statically and the rebuilt script is a decoded payload. `script_download_execute` finding (high) when the resolved strings show an HTTP download object, a shell object and a PowerShell (or similar) command. RemcosRAT/Formbook HTA droppers went from unknown (20) to malicious (85).
+  - VBScript built-ins: `IsArray`, `IsObject`, `IsEmpty`, `IsNull`, `IsNumeric`, `TypeName`, `VarType`, `InStrRev`, `StrComp`, `Round`, math functions, `Rnd`/`Randomize`/`Timer`/`Now`/`Date`/`Time` (deterministic: a fixed clock that advances one second per `Timer` call), date parts, `Filter`, `RGB`, `Escape`/`Unescape`.
+
+### Fixed
+
+- `Exit Function` / `Exit Sub` inside a loop only left the loop, and the procedure went on; statements after an `Exit` in the same block still ran.
+- `Property Get` procedures returned nothing.
+- A variable or property named like a statement keyword (`Name = x`, `Width = 5`) was parsed as that statement.
+- VBScript single-line `If c Then a : b` was split at the colons, so every statement after the first ran unconditionally (in embedded scripts).
+- A user procedure with the name of a built-in now takes precedence, as in VBA.
+- A script that records a simulated operation on every loop iteration could exhaust memory and end a whole batch run: events are capped at 20,000 per analysis (commands and written files keep some room past the cap), with a diagnostic.
+
 ## [0.7.0] - 2026-12-03
 
 Macro viruses and self-decrypting macros are emulated through the VBE object model, RTF and `.docx` droppers that hid their objects are extracted again, PowerShell started through `cmd /c` is decoded, and the default step budget is now 10 million steps, so script loaders reach their second stage. Tested on the 2026 MalwareBazaar corpus (1,021 files) and 245 recent samples: 17 verdicts go up and none go down.

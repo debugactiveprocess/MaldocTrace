@@ -14,9 +14,10 @@ func (o *wscriptObject) TypeName() string { return "WScript" }
 func (o *wscriptObject) Get(n string) runtime.Value {
 	switch strings.ToLower(n) {
 	case "scriptfullname":
-		return runtime.VString(`C:\Users\user\AppData\Local\Temp\script.vbs`)
+		return runtime.VString(o.h.scriptPath())
 	case "scriptname":
-		return runtime.VString("script.vbs")
+		p := o.h.scriptPath()
+		return runtime.VString(p[strings.LastIndexAny(p, `\/`)+1:])
 	case "fullname":
 		return runtime.VString(`C:\Windows\System32\wscript.exe`)
 	case "path":
@@ -26,7 +27,7 @@ func (o *wscriptObject) Get(n string) runtime.Value {
 	case "version":
 		return runtime.VString("5.812")
 	case "arguments":
-		return runtime.VObject(&wscriptArgs{})
+		return runtime.VObject(&wscriptArgs{args: o.h.script.Args})
 	case "stdout", "stderr", "stdin":
 		return runtime.VObject(&debugObject{})
 	}
@@ -41,23 +42,10 @@ func (o *wscriptObject) Call(n string, a []runtime.Value) runtime.Value {
 		return o.h.GetObject(argString(a, 0))
 	case "sleep", "echo", "quit", "disconnectobject", "connectobject":
 		return runtime.VEmpty
+	case "arguments":
+		// WScript.Arguments(i)
+		return (&wscriptArgs{args: o.h.script.Args}).Call("", a)
 	}
-	return o.Get(n)
-}
-
-// wscriptArgs is an empty WScript.Arguments collection.
-type wscriptArgs struct{}
-
-func (o *wscriptArgs) TypeName() string { return "WshArguments" }
-func (o *wscriptArgs) Get(n string) runtime.Value {
-	switch strings.ToLower(n) {
-	case "count", "length":
-		return runtime.VInt(0)
-	}
-	return runtime.VEmpty
-}
-func (o *wscriptArgs) Set(n string, v runtime.Value) {}
-func (o *wscriptArgs) Call(n string, a []runtime.Value) runtime.Value {
 	return o.Get(n)
 }
 

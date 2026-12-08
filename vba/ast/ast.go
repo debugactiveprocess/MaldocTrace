@@ -22,10 +22,20 @@ type Stmt interface {
 
 // Module is a parsed VBA module.
 type Module struct {
+	Procs   []*Proc
+	Decls   []*Declare
+	Classes []*Class
+	Body    []Stmt
+	Errors  []*lexer.SyntaxError
+}
+
+// Class is a VBScript class (Class Name ... End Class): its member variables
+// and its procedures. VBA has no such block inside a module.
+type Class struct {
+	At
+	Name   string
+	Fields []*Dim
 	Procs  []*Proc
-	Decls  []*Declare
-	Body   []Stmt
-	Errors []*lexer.SyntaxError
 }
 
 type ProcKind int
@@ -43,6 +53,10 @@ type Proc struct {
 	Params     []*Param
 	ReturnType string
 	Body       []Stmt
+	// PropKind is "get", "let" or "set" for a Property procedure.
+	PropKind string
+	// Default marks the default member of a class (Public Default ...).
+	Default bool
 }
 
 type Param struct {

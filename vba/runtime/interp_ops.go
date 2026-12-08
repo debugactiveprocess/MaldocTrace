@@ -93,6 +93,9 @@ func (rt *Interp) evalBinary(b *ast.Binary) Value {
 	case "like":
 		return VBool(vbaLike(l.CoerceString(), r.CoerceString()))
 	case "is":
+		if l.Kind == KindObject && r.Kind == KindObject {
+			return VBool(l.Obj == r.Obj) // object identity
+		}
 		return VBool((l.Kind == KindNothing) == (r.Kind == KindNothing))
 	case "=", "<>", "<", ">", "<=", ">=":
 		return rt.evalCompare(op, l, r)

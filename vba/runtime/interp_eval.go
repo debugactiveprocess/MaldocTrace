@@ -55,6 +55,9 @@ func (rt *Interp) eval(e ast.Expr) Value {
 	case *ast.NamedArg:
 		return rt.eval(x.Value)
 	case *ast.NewExpr:
+		if ci := rt.classes[strings.ToLower(x.Name)]; ci != nil {
+			return rt.newInstance(ci)
+		}
 		if rt.host != nil {
 			return rt.host.CreateObject(x.Name)
 		}
@@ -70,8 +73,20 @@ func (rt *Interp) resolveIdent(name string) Value {
 	if arr, ok := rt.arrays[strings.ToLower(name)]; ok {
 		return VArray(arr.elems)
 	}
+	if inst := rt.curInstance(); inst != nil {
+		low := strings.ToLower(name)
+		if low == "me" {
+			return VObject(inst)
+		}
+		if p := inst.cls.callable(low); p != nil {
+			return rt.callMethod(inst, p, nil)
+		}
+	}
 	if p := rt.lookupProc(name); p != nil {
 		return rt.callProc(p, nil)
+	}
+	if low := strings.ToLower(name); zeroArgBuiltins[low] && low != "array" && low != "doevents" {
+		return builtins[low](rt, nil, lexer.Pos{})
 	}
 	switch strings.ToLower(name) {
 	case "vbcrlf":
@@ -172,6 +187,11 @@ func (rt *Interp) assign(lhs ast.Expr, v Value) {
 		}
 		obj := rt.eval(l.Fn)
 		if obj.Kind != KindObject {
+			return
+		}
+		// d(key) = v on a Scripting.Dictionary or a class default member.
+		if is, ok := obj.Obj.(IndexSetter); ok {
+			is.SetIndexed(rt.evalArgs(l.Args), v)
 			return
 		}
 		// Assignment to an object's default member: Range("A1") = x,

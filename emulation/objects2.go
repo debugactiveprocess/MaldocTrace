@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"sort"
 	"strings"
 	"unicode/utf16"
 
@@ -52,6 +53,11 @@ type textStream struct {
 	h      *Host
 	path   string
 	closed bool
+	// Reading: the content the stream was opened on and the read position.
+	text   string
+	pos    int
+	line   int
+	reader bool
 }
 
 const maxTextFile = 4 << 20
@@ -66,6 +72,10 @@ func (h *Host) appendTextFile(path, text string) {
 	if b == nil {
 		b = &strings.Builder{}
 		h.textFiles[key] = b
+		if h.textPaths == nil {
+			h.textPaths = map[string]string{}
+		}
+		h.textPaths[key] = path
 	}
 	if b.Len()+len(text) <= maxTextFile {
 		b.WriteString(text)
@@ -82,7 +92,31 @@ func (h *Host) textFile(path string) string {
 
 func (o *textStream) TypeName() string { return "TextStream" }
 func (o *textStream) Get(name string) runtime.Value {
+	switch strings.ToLower(name) {
+	case "atendofstream":
+		return runtime.VBool(o.pos >= len(o.text))
+	case "atendofline":
+		return runtime.VBool(o.pos >= len(o.text) || o.text[o.pos] == '\r' || o.text[o.pos] == '\n')
+	case "line":
+		return runtime.VInt(int64(o.line + 1))
+	case "readline", "readall", "skipline":
+		return o.Call(name, nil)
+	}
 	return runtime.VEmpty
+}
+
+// readLine returns the next line without its CR/LF.
+func (o *textStream) readLine() string {
+	rest := o.text[o.pos:]
+	i := strings.IndexByte(rest, '\n')
+	if i < 0 {
+		o.pos = len(o.text)
+		o.line++
+		return strings.TrimSuffix(rest, "\r")
+	}
+	o.pos += i + 1
+	o.line++
+	return strings.TrimSuffix(rest[:i], "\r")
 }
 func (o *textStream) Set(name string, v runtime.Value) {}
 func (o *textStream) Call(name string, args []runtime.Value) runtime.Value {
@@ -101,18 +135,45 @@ func (o *textStream) Call(name string, args []runtime.Value) runtime.Value {
 		}
 		o.h.appendTextFile(o.path, text)
 		return runtime.VEmpty
-	case "readall", "readline":
-		o.h.recStr("file_read", o.path, nil)
-		return runtime.VString(o.h.textFile(o.path))
+	case "readall", "readline", "read", "skipline":
+		if !o.reader {
+			// First read: open the content (what was written there, or a
+			// file the script can read back such as its own source).
+			o.reader = true
+			o.text, _ = o.h.fileText(o.path)
+			o.h.recStr("file_read", o.path, nil)
+		}
+		switch strings.ToLower(name) {
+		case "readall":
+			s := o.text[o.pos:]
+			o.pos = len(o.text)
+			return runtime.VString(s)
+		case "read":
+			n := 1
+			if len(args) > 0 {
+				if v, ok := args[0].CoerceInt(); ok && v > 0 {
+					n = int(v)
+				}
+			}
+			end := min(len(o.text), o.pos+n)
+			s := o.text[o.pos:end]
+			o.pos = end
+			return runtime.VString(s)
+		case "skipline":
+			o.readLine()
+			return runtime.VEmpty
+		}
+		if o.pos >= len(o.text) {
+			return runtime.VString("")
+		}
+		o.h.noteRead(o.path)
+		return runtime.VString(o.readLine())
 	case "close":
 		// The whole text written through the stream is reported once, so
 		// a script dropped line by line is recovered as one artifact.
 		if content := o.h.textFile(o.path); content != "" && !o.closed {
 			o.closed = true
-			sum := sha256.Sum256([]byte(content))
-			o.h.recStr("file_close", o.path, map[string]string{
-				"content_sha256": hex.EncodeToString(sum[:]), "content_hex": hex.EncodeToString([]byte(content)),
-			})
+			o.h.closeTextFile(o.path, content)
 		}
 		return runtime.VEmpty
 	}
@@ -354,3 +415,32 @@ func (b *buffer) sha256() string {
 	return hex.EncodeToString(h[:])
 }
 func (b *buffer) hex() string { return hex.EncodeToString(b.b) }
+
+// closeTextFile reports the whole text written to path as one file.
+func (h *Host) closeTextFile(path, content string) {
+	if h.closedText == nil {
+		h.closedText = map[string]string{}
+	}
+	h.closedText[strings.ToLower(path)] = content
+	sum := sha256.Sum256([]byte(content))
+	h.recStr("file_close", path, map[string]string{
+		"content_sha256": hex.EncodeToString(sum[:]), "content_hex": hex.EncodeToString([]byte(content)),
+	})
+}
+
+// FlushTextFiles reports the text files a script wrote but never closed
+// (Windows writes them out when the script ends), so they become artifacts.
+func (h *Host) FlushTextFiles() {
+	keys := make([]string, 0, len(h.textFiles))
+	for k := range h.textFiles {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		content := h.textFiles[k].String()
+		if content == "" || h.closedText[k] == content {
+			continue
+		}
+		h.closeTextFile(h.textPaths[k], content)
+	}
+}

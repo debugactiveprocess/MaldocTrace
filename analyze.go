@@ -34,6 +34,9 @@ type Options struct {
 	// PreferPCode analyses every module from the code rebuilt from its
 	// compiled p-code instead of its source (stomped modules always are).
 	PreferPCode bool
+	// Script is the Windows Script Host context of a script stage launched
+	// by a previous one: its path, its arguments and the files it can read.
+	Script *emulation.ScriptContext
 	// depth is the nesting level of an embedded file being analysed.
 	depth int
 	// afterExtract lets tests alter the extraction result (e.g. wipe module
@@ -154,6 +157,10 @@ func AnalyzeFromBytes(parent context.Context, data []byte, path string, opts Opt
 	runStage(r, "embedded", func() { processChildren(ctx, r, embeddedFiles(res), opts) })
 	if res.HasModules() || res.HasXLM() {
 		runStage(r, "emulation", func() { runEmulation(ctx, res, r, opts) })
+	}
+	if res.Format == extractor.FormatVBA && len(res.Modules) == 1 {
+		// A script file: follow the scripts it writes and launches.
+		runStage(r, "script stages", func() { followScriptStages(ctx, r, string(res.Modules[0].CodeRaw), opts) })
 	}
 
 	return finishReport(ctx, r, start)
