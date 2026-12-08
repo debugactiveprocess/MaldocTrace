@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+Script loaders are now first-class input: VBScript stages are followed with their classes and the payloads they hide in comment lines, PowerShell is deobfuscated statically down to the shellcode loader, and obfuscator.io JavaScript in HTA droppers has its strings resolved. Tested on 82 MalwareBazaar samples of 2026-11-24, 245 recent samples and the 2026 corpus (1,019 files): 16 verdicts go up and none go down.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_0.8.0_windows_amd64.zip`, `maldocTrace_0.8.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_0.8.0_linux_amd64.tar.gz`, `maldocTrace_0.8.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_0.8.0_darwin_amd64.tar.gz`, `maldocTrace_0.8.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`): the wheels contain these same binaries.
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **Script loaders as first-class input** (#25). On 245 recent MalwareBazaar samples, 7 verdicts go up (three `.vbe`, a `.vbs`, a `.js` and two HTA droppers) and none go down; no verdict changes on the 2026 corpus.
@@ -374,7 +390,8 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.8.0
 [0.7.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.7.0
 [0.6.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.6.0
 [0.5.1]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.5.1

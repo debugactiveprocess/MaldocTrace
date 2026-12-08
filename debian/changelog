@@ -1,3 +1,12 @@
+maldoctrace (0.8.0-0kali1) kali-dev; urgency=medium
+
+  * New upstream release: script loaders are followed stage by stage
+    (VBScript classes, payloads hidden in comment lines), PowerShell is
+    deobfuscated statically, and obfuscator.io JavaScript in HTA files has
+    its strings resolved. See CHANGELOG.md.
+
+ -- Ialle Teixeira <49375302+debugactiveprocess@users.noreply.github.com>  Tue, 08 Dec 2026 12:00:00 -0300
+
 maldoctrace (0.7.0-0kali1) kali-dev; urgency=medium
 
   * New upstream release: self-modifying and self-replicating macros are
