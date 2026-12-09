@@ -167,6 +167,10 @@ func artifactKind(discovery string) string {
 		return "email attachment"
 	case "onenote_file":
 		return "file embedded in the OneNote section"
+	case "pdf_attachment":
+		return "file embedded in the PDF"
+	case "lnk_overlay":
+		return "data appended to the shortcut"
 	case "virtual_file":
 		return "file written by the macro or script"
 	case "decoded", "decoded_payload":

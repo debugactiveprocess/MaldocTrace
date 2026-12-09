@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -51,6 +52,12 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 	if r.Chain != nil && len(r.Chain.Children) > 0 {
 		fmt.Fprintln(&b, "\n-- Execution chain (details below and in JSON chain) --")
 		renderLayer(&b, r.Chain, "", "")
+	}
+	if r.Shortcut != nil {
+		renderShortcut(&b, r.Shortcut)
+	}
+	if r.PDF != nil {
+		renderPDF(&b, r.PDF)
 	}
 
 	// Primary owners of event evidence: an event shown in full as a command,
@@ -277,7 +284,11 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 	if len(r.Artifacts) > 0 {
 		fmt.Fprintf(&b, "\n-- Reconstructed and embedded files --\n")
 		for _, a := range r.Artifacts {
-			fmt.Fprintf(&b, "  %s sha256=%s (%d bytes)\n", a.Path, a.SHA256, a.Size)
+			if a.SHA256 == "" {
+				fmt.Fprintf(&b, "  %s (content not available)\n", a.Path)
+			} else {
+				fmt.Fprintf(&b, "  %s sha256=%s (%d bytes)\n", a.Path, a.SHA256, a.Size)
+			}
 			if a.FileType != "" {
 				fmt.Fprintf(&b, "      File type: %s\n", a.FileType)
 			}
@@ -619,5 +630,100 @@ func renderLayer(b *strings.Builder, l *Layer, prefix, branch string) {
 			br = "└─ "
 		}
 		renderLayer(b, c, next, br)
+	}
+}
+
+// renderShortcut prints what a Windows shortcut runs and the metadata it
+// carries about the machine that created it.
+func renderShortcut(b *strings.Builder, s *Shortcut) {
+	fmt.Fprintln(b, "\n-- Windows shortcut --")
+	line := func(k, v string) {
+		if v != "" {
+			fmt.Fprintf(b, "  %-16s %s\n", k+":", v)
+		}
+	}
+	line("Command line", s.CommandLine)
+	line("Target", s.Target)
+	if a := strings.TrimSpace(s.Arguments); a != "" && len(a) != len(s.Arguments) {
+		lead := len(s.Arguments) - len(strings.TrimLeft(s.Arguments, " \t\r\n"))
+		line("Arguments", fmt.Sprintf("%s (%d characters, %d of them leading whitespace)", a, len(s.Arguments), lead))
+	} else {
+		line("Arguments", a)
+	}
+	line("Env target", s.EnvTarget)
+	line("ID list path", s.IDListPath)
+	line("Local path", s.LocalBasePath)
+	line("Network share", s.NetworkShare)
+	line("Relative path", s.RelativePath)
+	line("Working dir", s.WorkingDir)
+	line("Description", s.Description)
+	if s.IconLocation != "" {
+		line("Icon", fmt.Sprintf("%s,%d", s.IconLocation, s.IconIndex))
+	}
+	line("Window", s.ShowCommand)
+	if s.DriveType != "" {
+		line("Volume", strings.TrimSpace(fmt.Sprintf("%s drive, serial %s %s", s.DriveType, s.DriveSerial, s.VolumeLabel)))
+	}
+	if s.TargetCreated != "" || s.TargetModified != "" {
+		line("Target times", fmt.Sprintf("created %s, modified %s, accessed %s", orDash(s.TargetCreated), orDash(s.TargetModified), orDash(s.TargetAccessed)))
+	}
+	if s.TargetSize > 0 {
+		line("Target size", fmt.Sprintf("%d bytes", s.TargetSize))
+	}
+	line("Machine ID", s.MachineID)
+	line("Droid MAC", s.DroidMAC)
+	line("File droid", s.FileDroid)
+	line("Known folder", s.KnownFolderID)
+	line("Darwin ID", s.DarwinID)
+	if len(s.Flags) > 0 {
+		line("Flags", strings.Join(s.Flags, ", "))
+	}
+	if len(s.ExtraBlocks) > 0 {
+		line("Extra blocks", strings.Join(s.ExtraBlocks, ", "))
+	}
+	if s.OverlaySize > 0 {
+		line("Appended data", fmt.Sprintf("%d bytes after the shortcut", s.OverlaySize))
+	}
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+// renderPDF prints the structure of a PDF: what was read and what runs
+// on its own.
+func renderPDF(b *strings.Builder, p *PDFDocument) {
+	fmt.Fprintln(b, "\n-- PDF document --")
+	fmt.Fprintf(b, "  Version %s | %d objects (%d object streams) | %d pages | %d script(s), %d launch action(s), %d link(s), %d attachment(s)\n",
+		orDash(p.Version), p.Objects, p.ObjectStreams, p.Pages, p.Scripts, p.Launches, p.Links, p.EmbeddedFiles)
+	if e := p.Encryption; e != nil {
+		state := "opened with the empty user password"
+		if !e.Decrypted {
+			state = "not opened: " + e.Note
+		}
+		fmt.Fprintf(b, "  Encryption: %s V%d R%d %s %d-bit, %s\n", e.Filter, e.Version, e.Revision, e.Method, e.KeyBits, state)
+	}
+	for _, t := range p.Triggers {
+		fmt.Fprintf(b, "  Automatic action: %s\n", t)
+	}
+	if len(p.Markers) > 0 {
+		keys := make([]string, 0, len(p.Markers))
+		for k := range p.Markers {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var ms []string
+		for _, k := range keys {
+			ms = append(ms, fmt.Sprintf("%s=%d", k, p.Markers[k]))
+		}
+		fmt.Fprintf(b, "  Markers: %s\n", strings.Join(ms, " "))
+	}
+	for _, k := range []string{"Title", "Author", "Subject", "Creator", "Producer", "CreationDate", "ModDate"} {
+		if v := p.Info[k]; v != "" {
+			fmt.Fprintf(b, "  %-13s %s\n", k+":", v)
+		}
 	}
 }

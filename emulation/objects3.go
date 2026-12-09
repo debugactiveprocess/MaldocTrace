@@ -25,8 +25,14 @@ func (o *httpReq) Get(name string) runtime.Value {
 			return runtime.VString(r.Body)
 		}
 		return runtime.VString("")
-	case "responsebody":
-		return runtime.VEmpty
+	case "responsebody", "responsestream":
+		if r, ok := o.h.fixtures.HTTPResponses[o.method+" "+o.url]; ok {
+			return ByteArray([]byte(r.Body))
+		}
+		if o.url == "" {
+			return runtime.VEmpty
+		}
+		return ByteArray(simulatedDownload(o.url))
 	}
 	return runtime.VEmpty
 }

@@ -164,7 +164,7 @@ var builtins = map[string]builtinFunc{
 	"split": builtinSplit, "join": builtinJoin, "mid": builtinMid,
 	"mid$": builtinMid, "midb": builtinMid,
 	"left": builtinLeft, "left$": builtinLeft, "right": builtinRight, "right$": builtinRight,
-	"len": builtinLen, "lenb": builtinLen,
+	"len": builtinLen, "lenb": builtinLenB,
 	"trim": builtinTrim, "ltrim": builtinLTrim, "rtrim": builtinRTrim,
 	"lcase": builtinLCase, "ucase": builtinUCase, "instr": builtinInStr,
 	"cstr": builtinCStr, "cint": builtinCInt, "clng": builtinCLng,

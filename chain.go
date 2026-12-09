@@ -162,10 +162,14 @@ func reportLayer(r *report.Report, path, reachedBy, location string) *report.Lay
 	// Other artifacts: files written by the code, objects that are not
 	// documents (executables, shortcuts), decoded files.
 	for j, a := range r.Artifacts {
-		if covered[a.SHA256] {
+		key := a.SHA256
+		if key == "" {
+			key = "path:" + a.Path // content not available (simulated download)
+		}
+		if covered[key] {
 			continue
 		}
-		covered[a.SHA256] = true
+		covered[key] = true
 		typ := a.FileType
 		if typ == "" {
 			typ = "data"

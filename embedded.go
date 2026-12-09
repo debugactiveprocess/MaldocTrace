@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/debugactiveprocess/MaldocTrace/extractor"
+	"github.com/debugactiveprocess/MaldocTrace/lnk"
 	"github.com/debugactiveprocess/MaldocTrace/payload"
+	"github.com/debugactiveprocess/MaldocTrace/pdf"
 	"github.com/debugactiveprocess/MaldocTrace/report"
 )
 
@@ -30,6 +32,9 @@ type childFile struct {
 func recursable(data []byte) bool {
 	switch extractor.Detect(data) {
 	case extractor.FormatCFB, extractor.FormatOOXML, extractor.FormatRTF, extractor.FormatWordXML, extractor.FormatFlatOPC, extractor.FormatMHT:
+		return true
+	}
+	if lnk.IsLNK(data) || pdf.IsPDF(data) {
 		return true
 	}
 	return extractor.DetectContainer(data) != ""

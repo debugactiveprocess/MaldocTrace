@@ -67,6 +67,47 @@ func (rt *Interp) isExecute(name string) bool {
 	return (name == "execute" || name == "executeglobal") && rt.procs[name] == nil
 }
 
+// isEval reports a call to VBScript's Eval function that the module does
+// not define itself.
+func (rt *Interp) isEval(name string) bool {
+	return name == "eval" && rt.procs[name] == nil
+}
+
+// evalString runs VBScript's Eval: the argument is parsed as one expression
+// and evaluated in the current scope, so Eval("Step1") calls the Step1
+// function and Eval("a = b") compares a with b.
+func (rt *Interp) evalString(c *ast.Call, args []Value) Value {
+	e, done := rt.callContext(c, args, "VBScript", "Eval")
+	defer done()
+	e.Type = "script_eval"
+	e.Simulated = true
+	e.Extra = map[string]string{"language": "VBScript"}
+	rt.event(e)
+	if len(args) != 1 || args[0].IsUnknown() {
+		rt.note("Eval of an unresolved string not emulated")
+		return NewUnknown("Eval of an unresolved string")
+	}
+	if rt.execDepth >= maxExecuteDepth {
+		rt.note("Eval nesting limit reached")
+		return NewUnknown("Eval nesting limit")
+	}
+	src := strings.TrimSpace(args[0].CoerceString())
+	if src == "" || strings.ContainsAny(src, "\r\n") {
+		return NewUnknown("Eval of a multi-line or empty string")
+	}
+	mod := parser.Parse("eval__result = " + src)
+	if len(mod.Body) != 1 {
+		return NewUnknown("Eval expression not parsed")
+	}
+	a, ok := mod.Body[0].(*ast.Assign)
+	if !ok || a.RHS == nil {
+		return NewUnknown("Eval expression not parsed")
+	}
+	rt.execDepth++
+	defer func() { rt.execDepth-- }()
+	return rt.eval(a.RHS)
+}
+
 // execute runs VBScript source built at run time, as Execute and
 // ExecuteGlobal do: its procedures join the module and its statements run
 // in the current scope (ExecuteGlobal: the global one).
