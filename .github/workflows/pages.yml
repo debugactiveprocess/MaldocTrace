@@ -1,12 +1,15 @@
 name: Pages
 
 # Builds the browser version (web/ with the engine compiled to WebAssembly)
-# and deploys it to GitHub Pages. It runs for every release tag, so the site
-# always matches the latest release, and can be run by hand for a given tag.
+# and deploys it to GitHub Pages. It runs when the Release workflow of a tag
+# succeeds, so the site always matches the latest release, and can be run by
+# hand for a tag or a branch. Both run from main: the github-pages
+# environment only accepts deployments from main, and a workflow started by
+# workflow_run or by hand on main satisfies it while deploying the tag.
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
     inputs:
       ref:
@@ -22,6 +25,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Pick the tag or branch
@@ -29,9 +33,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_REF: ${{ inputs.ref }}
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           ref="$INPUT_REF"
-          if [ "${GITHUB_REF_TYPE}" = tag ]; then ref="${GITHUB_REF_NAME}"; fi
+          if [ "${GITHUB_EVENT_NAME}" = workflow_run ]; then ref="$RELEASE_TAG"; fi
           if [ -z "$ref" ]; then ref="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"; fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
