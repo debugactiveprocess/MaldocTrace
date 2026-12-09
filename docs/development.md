@@ -31,7 +31,7 @@ web/build.sh                          # or web/build.ps1 on Windows: builds web/
 python3 -m http.server -d web 8000    # then open http://localhost:8000
 ```
 
-Tests: `GOOS=js GOARCH=wasm go test` runs the engine's tests under Node (put `$(go env GOROOT)/lib/wasm` on `PATH`), and `web/test/smoke.mjs` loads the page in headless Chromium with Playwright, analyses synthetic inputs and checks that no request leaves the page. The [Pages workflow](../.github/workflows/pages.yml) deploys the site for every release tag.
+Tests: `GOOS=js GOARCH=wasm go test` runs the engine's tests under Node (put `$(go env GOROOT)/lib/wasm` on `PATH`), and `web/test/smoke.mjs` loads the page in headless Chromium with Playwright, analyses synthetic inputs and checks that no request leaves the page. The [Pages workflow](../.github/workflows/pages.yml) deploys the site after the Release workflow of each tag succeeds (it runs from `main`, the only branch the `github-pages` environment accepts), or by hand: `gh workflow run pages.yml -f ref=vX.Y.Z`.
 
 ## Project layout
 
