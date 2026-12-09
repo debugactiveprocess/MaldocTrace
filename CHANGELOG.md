@@ -5,6 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
+MaldocTrace 1.0 covers the delivery formats seen in current campaigns, from the file the victim receives to the last stage: Office macros (VBA, Excel 4.0, stomped and self-modifying code), RTF exploits, OneNote, Windows shortcuts, PDF, script loaders, emails and archives. It now also runs in the browser, at https://debugactiveprocess.github.io/MaldocTrace/, with the same engine compiled to WebAssembly and nothing uploaded; and findings and commands carry their MITRE ATT&CK techniques.
+
+From 1.0 on, the JSON report follows semantic versioning: fields are only added in minor releases, and a field is removed or changes meaning only in a major release.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_1.0.0_windows_amd64.zip`, `maldocTrace_1.0.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_1.0.0_linux_amd64.tar.gz`, `maldocTrace_1.0.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_1.0.0_darwin_amd64.tar.gz`, `maldocTrace_1.0.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`): the wheels contain these same binaries. Or use the [web version](https://debugactiveprocess.github.io/MaldocTrace/) without installing anything.
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **Web version** (#35): MaldocTrace in the browser, at https://debugactiveprocess.github.io/MaldocTrace/. The engine is compiled to WebAssembly and runs in a Web Worker in the page; the file is never uploaded. The page shows the verdict, execution chain, findings with ATT&CK techniques, commands, indicators (defanged, copyable raw or defanged), decoded payloads and strings, the shortcut and PDF structure and child reports, with the CLI's text and JSON output in tabs. Reports download as JSON, text, STIX 2.1 or MISP, and recovered files as a ZIP encrypted with the password `infected`, only after an explicit confirmation. Several files can be analysed at once, with a summary table and a combined JSON export, and the page works offline once opened (installable as an app). Options: passwords, time limit, step limit, input format and nesting depth.
@@ -436,7 +454,8 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.0.0
 [0.9.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.9.0
 [0.8.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.8.0
 [0.7.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.7.0
