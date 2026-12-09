@@ -33,23 +33,42 @@ func DeobfuscateBatch(text string) string {
 	for _, raw := range lines {
 		// Trailing blanks are kept: "set s= " assigns a space, the
 		// separator droppers splice between command fragments.
-		line := strings.TrimLeft(expandBatch(raw, vars, '%'), " 	")
-		line = stripCarets(expandBatch(line, vars, '!'))
-		low := lowerASCII(line)
-		switch {
-		case strings.TrimSpace(line) == "", strings.HasPrefix(line, "::"), strings.HasPrefix(line, ":"),
-			low == "rem", strings.HasPrefix(low, "rem "), strings.HasPrefix(low, "@rem"):
-			continue
-		case strings.HasPrefix(low, "set ") || strings.HasPrefix(low, "@set "):
-			batchAssign(strings.TrimLeft(line[strings.Index(low, "set ")+4:], " 	"), vars)
+		// %VAR% is expanded once for the whole line, before cmd.exe splits
+		// it into the commands chained with &, && and ||; !VAR! (delayed
+		// expansion) is expanded per command, after the assignments made
+		// earlier on the same line.
+		line := strings.TrimLeft(expandBatch(raw, vars, '%'), " \t")
+		if l := lowerASCII(line); strings.HasPrefix(line, ":") || l == "rem" || strings.HasPrefix(l, "rem ") || strings.HasPrefix(l, "@rem") {
 			continue
 		}
-		line = strings.TrimSpace(line)
-		if out.Len() > 1<<20 {
-			break
+		stmts := splitBatchStatements(line)
+		hasSet := false
+		for _, st := range stmts {
+			if l := lowerASCII(strings.TrimLeft(st, " \t")); strings.HasPrefix(l, "set ") || strings.HasPrefix(l, "@set ") {
+				hasSet = true
+			}
 		}
-		out.WriteString(line)
-		out.WriteByte('\n')
+		if !hasSet {
+			// A line without assignments is reported as cmd runs it,
+			// chained commands together.
+			stmts = []string{line}
+		}
+		for _, stmt := range stmts {
+			stmt = strings.TrimLeft(stripCarets(expandBatch(stmt, vars, '!')), " \t")
+			low := lowerASCII(stmt)
+			switch {
+			case strings.TrimSpace(stmt) == "":
+				continue
+			case strings.HasPrefix(low, "set ") || strings.HasPrefix(low, "@set "):
+				batchAssign(strings.TrimLeft(stmt[strings.Index(low, "set ")+4:], " \t"), vars)
+				continue
+			}
+			if out.Len() > 1<<20 {
+				break
+			}
+			out.WriteString(strings.TrimSpace(stmt))
+			out.WriteByte('\n')
+		}
 	}
 	return out.String()
 }
@@ -230,4 +249,30 @@ func lowerASCII(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// splitBatchStatements splits a batch line on &, && and || outside double
+// quotes and not escaped with ^. Trailing blanks of each command are kept
+// ("set s= " assigns a space).
+func splitBatchStatements(line string) []string {
+	if !strings.ContainsAny(line, "&|") {
+		return []string{line}
+	}
+	var out []string
+	start, quoted := 0, false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '^' && !quoted:
+			i++
+		case c == '"':
+			quoted = !quoted
+		case !quoted && (c == '&' || c == '|' && i+1 < len(line) && line[i+1] == '|'):
+			out = append(out, line[start:i])
+			if i+1 < len(line) && line[i+1] == c {
+				i++
+			}
+			start = i + 1
+		}
+	}
+	return append(out, line[start:])
 }

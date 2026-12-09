@@ -5,6 +5,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-09
+
+Shortcut droppers that write their next stage with `echo` and decode it with `certutil` now show that stage, and the web version shows the shellcode profile of decoded payloads. No verdict changes on the regression corpora (1,841 files); five recent shortcuts gain their hidden batch script, its download commands and indicators, or the cabinet file they drop.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_1.0.1_windows_amd64.zip`, `maldocTrace_1.0.1_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_1.0.1_linux_amd64.tar.gz`, `maldocTrace_1.0.1_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_1.0.1_darwin_amd64.tar.gz`, `maldocTrace_1.0.1_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`), or use the [web version](https://debugactiveprocess.github.io/MaldocTrace/).
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
+### Added
+
+- Files a command line writes with `echo` and decodes with `certutil -decode` or `-decodehex` are rebuilt: `(echo <hex>)>%TEMP%\~v & certutil -decodehex %TEMP%\~v x.bat`, and Base64 written in several `(echo|set /p="...")>>file` parts. A script becomes a decoded payload (a batch file is also expanded, and its commands and indicators are reported); a binary becomes an artifact with its file type.
+
+### Fixed
+
+- Batch deobfuscation: assignments chained on one line (`set a=x&set b=y&...`) are split into separate commands as `cmd.exe` does, after expanding `%VAR%` once for the whole line; before, the first variable took the rest of the line as its value.
+- Web version: decoded payloads show their file type and profile (API hashes, network configuration, Host header), as the text report does; the indicator table of a child report no longer wraps its type and buttons letter by letter.
+
 ## [1.0.0] - 2026-12-09
 
 MaldocTrace 1.0 covers the delivery formats seen in current campaigns, from the file the victim receives to the last stage: Office macros (VBA, Excel 4.0, stomped and self-modifying code), RTF exploits, OneNote, Windows shortcuts, PDF, script loaders, emails and archives. It now also runs in the browser, at https://debugactiveprocess.github.io/MaldocTrace/, with the same engine compiled to WebAssembly and nothing uploaded; and findings and commands carry their MITRE ATT&CK techniques.
@@ -454,7 +479,8 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.0.1
 [1.0.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.0.0
 [0.9.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.9.0
 [0.8.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.8.0

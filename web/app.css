@@ -104,3 +104,6 @@ footer a { color: var(--ink2); }
   .opt-grid { grid-template-columns: 1fr; }
   header, main { padding-left: 14px; padding-right: 14px; }
 }
+.facts { margin: 6px 0 0; padding-left: 18px; font: 12px var(--mono); color: var(--ink2); }
+.facts li { word-break: break-all; }
+td.nw { white-space: nowrap; width: 1%; }

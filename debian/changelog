@@ -1,3 +1,11 @@
+maldoctrace (1.0.1-0kali1) kali-dev; urgency=medium
+
+  * New upstream release: echo + certutil droppers are rebuilt, chained
+    batch assignments are expanded correctly, and the web version shows
+    payload profiles. See CHANGELOG.md.
+
+ -- Ialle Teixeira <49375302+debugactiveprocess@users.noreply.github.com>  Wed, 09 Dec 2026 20:00:00 -0300
+
 maldoctrace (1.0.0-0kali1) kali-dev; urgency=medium
 
   * New upstream release 1.0: MITRE ATT&CK techniques on findings and
