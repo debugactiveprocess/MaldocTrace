@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/debugactiveprocess/MaldocTrace/export"
 	"github.com/debugactiveprocess/MaldocTrace/extractor"
 	"os"
 	"path/filepath"
@@ -19,11 +20,11 @@ import (
 
 func runAnalyze(args []string) error {
 	fs := flagSet("analyze")
-	format := fs.String("format", "text", "output format: json, text, jsonl")
+	format := fs.String("format", "text", "output format: text, json, jsonl, stix (STIX 2.1 bundle) or misp (MISP event)")
 	recursive := fs.Bool("recursive", false, "recurse into directories")
 	workers := fs.Int("workers", goruntime.NumCPU(), "parallel worker count")
 	timeout := fs.Duration("timeout", 120*time.Second, "per-file analysis timeout")
-	maxSteps := fs.Int("max-steps", varuntime.DefaultLimits().MaxSteps, "interpreter step budget, shared by all the VBA modules of a file")
+	maxSteps := fs.Int("max-steps", varuntime.DefaultLimits().MaxSteps, "interpreter step budget, shared by all the VBA modules of a file (the default adapts: it is extended while the run still records events or builds larger strings; an explicit value is a hard limit)")
 	inputFormat := fs.String("input-format", "", "force input format (vba)")
 	showStrings := fs.Bool("show-strings", false, "text format: list reconstructed strings (deduplicated, with provenance)")
 	var passwords stringList
@@ -85,7 +86,7 @@ func runAnalyze(args []string) error {
 	opts := maldoctrace.Options{
 		Limits:        lim,
 		Timeout:       *timeout,
-		RuntimeLimits: varuntime.Limits{MaxSteps: *maxSteps, MaxLoopIterations: 100_000, MaxCallDepth: 200},
+		RuntimeLimits: varuntime.Limits{MaxSteps: *maxSteps, MaxLoopIterations: 100_000, MaxCallDepth: 200, FixedSteps: flagGiven(fs, "max-steps")},
 		PreferPCode:   *usePCode,
 	}
 	var files []string
@@ -125,9 +126,9 @@ func runFormat(format string, files []string, opts maldoctrace.Options, workers 
 	switch format {
 	case "jsonl":
 		return analyzeJSONL(files, opts, workers, inputFormat, post)
-	case "json":
+	case "json", "stix", "misp":
 		if len(files) != 1 {
-			return usagef("--format json expects a single file")
+			return usagef("--format %s expects a single file", format)
 		}
 		data, err := readFile(files[0])
 		if err != nil {
@@ -135,8 +136,15 @@ func runFormat(format string, files []string, opts maldoctrace.Options, workers 
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
+		enc.SetEscapeHTML(format == "json")
 		r := analyzeOne(data, files[0], opts, inputFormat)
 		post(r)
+		switch format {
+		case "stix":
+			return enc.Encode(export.STIX(r, time.Now()))
+		case "misp":
+			return enc.Encode(export.MISP(r, time.Now()))
+		}
 		return enc.Encode(r)
 	case "text":
 		for _, f := range files {

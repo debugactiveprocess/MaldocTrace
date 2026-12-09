@@ -48,6 +48,10 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 	fmt.Fprintf(&b, "Format: %s\n", r.Format)
 	fmt.Fprintf(&b, "Status: %s | Macros: %s\n", r.Status, r.Macros)
 	fmt.Fprintf(&b, "Operational: %s | Semantic coverage: %s\n", r.OperationalStatus, r.SemanticCoverage)
+	if r.Chain != nil && len(r.Chain.Children) > 0 {
+		fmt.Fprintln(&b, "\n-- Execution chain (details below and in JSON chain) --")
+		renderLayer(&b, r.Chain, "", "")
+	}
 
 	// Primary owners of event evidence: an event shown in full as a command,
 	// payload or script call is referenced by that ID elsewhere.
@@ -566,5 +570,54 @@ func renderRevealedCode(b *strings.Builder, ds []DecodedStr, arts []Artifact) {
 			fmt.Fprintf(b, "  %5d  %s\n", d.Line, printable(d.Value, valuePreview, "decoded_strings"))
 			shown++
 		}
+	}
+}
+
+// renderLayer prints one line per chain layer, indented as a tree.
+func renderLayer(b *strings.Builder, l *Layer, prefix, branch string) {
+	line := l.Type
+	if l.Name != "" && l.Name != l.Type {
+		line += " " + preview(l.Name)
+	}
+	if l.ReachedBy != "input" {
+		via := l.ReachedBy
+		if l.Location != "" && l.Location != l.Name {
+			via += " " + preview(l.Location)
+		}
+		line += " ← " + via
+	}
+	if l.SHA256 != "" {
+		line += fmt.Sprintf(" | %d bytes, sha256 %s…", l.Size, l.SHA256[:min(16, len(l.SHA256))])
+	}
+	if l.Verdict != "" {
+		line += " | " + l.Verdict
+	}
+	if len(l.Findings) > 0 {
+		line += " | " + strings.Join(l.Findings, ", ")
+	}
+	if n := len(l.Indicators); n > 0 {
+		shown := l.Indicators
+		if n > 3 {
+			shown = shown[:3]
+		}
+		line += " | " + strings.Join(shown, ", ")
+		if n > 3 {
+			line += fmt.Sprintf(" (+%d)", n-3)
+		}
+	}
+	fmt.Fprintf(b, "  %s%s[%s] %s\n", prefix, branch, l.ID, line)
+	next := prefix
+	switch branch {
+	case "├─ ":
+		next += "│  "
+	case "└─ ":
+		next += "   "
+	}
+	for i, c := range l.Children {
+		br := "├─ "
+		if i == len(l.Children)-1 {
+			br = "└─ "
+		}
+		renderLayer(b, c, next, br)
 	}
 }

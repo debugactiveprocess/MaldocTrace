@@ -57,6 +57,9 @@ type Limits struct {
 	MaxSteps          int
 	MaxLoopIterations int
 	MaxCallDepth      int
+	// FixedSteps keeps MaxSteps as a hard limit (an explicit --max-steps);
+	// otherwise the budget adapts to a run that is still progressing.
+	FixedSteps bool
 }
 
 // DefaultLimits returns interpreter limits for interactive use. The step
@@ -100,11 +103,17 @@ type Interp struct {
 	exited         bool
 	// exitWhat is the block an Exit statement leaves ("for", "do",
 	// "function", "sub", "property"; "" for End).
-	exitWhat  string
-	classes   map[string]*classInfo
-	clock     int // simulated seconds elapsed (Timer, Now)
-	me        []*ClassInstance
-	execDepth int
+	exitWhat string
+	// jumpLabel is the target of a pending GoTo (exitWhat "goto").
+	jumpLabel string
+	// errHandler is the label of the active "On Error GoTo" handler of the
+	// current procedure; inHandler is set while it runs.
+	errHandler string
+	inHandler  bool
+	classes    map[string]*classInfo
+	clock      int // simulated seconds elapsed (Timer, Now)
+	me         []*ClassInstance
+	execDepth  int
 	// speculateUnknown explores If branches with unresolved conditions.
 	speculateUnknown bool
 	notes            []string
@@ -161,13 +170,82 @@ func (rt *Interp) SetSpeculative(on bool) { rt.speculateUnknown = on }
 
 // StepExceeded reports whether the instruction budget is exhausted.
 func (rt *Interp) StepExceeded() bool {
-	return rt.steps >= rt.lim.MaxSteps || (rt.pool != nil && rt.pool.Used >= rt.pool.Max)
+	if rt.pool != nil {
+		return rt.pool.Used >= rt.pool.Max
+	}
+	return rt.steps >= rt.lim.MaxSteps
 }
 
 // StepPool is a step budget shared by every interpreter of one analysis (one
 // per VBA module), so that a project with many modules cannot multiply the
 // per-module budget into an unbounded run.
-type StepPool struct{ Used, Max int }
+//
+// An adaptive pool extends its budget when it runs out while the run is
+// still making progress (new events recorded, larger strings or arrays
+// built), up to maxStepExtensions times; a run that only loops stops at the
+// base budget.
+type StepPool struct {
+	Used, Max int
+	// Adaptive enables the extensions; Progress counts the events recorded
+	// so far (nil: only string and array growth is measured).
+	Adaptive bool
+	Progress func() int
+	// Extended is the number of extensions granted.
+	Extended int
+
+	base, growth     int
+	nextCheck, lastP int
+	recent           bool
+}
+
+// maxStepExtensions bounds an adaptive budget to five times its base.
+const maxStepExtensions = 4
+
+// stepWindows is the number of progress checkpoints per base budget.
+const stepWindows = 10
+
+func (p *StepPool) progress() int {
+	n := p.growth
+	if p.Progress != nil {
+		n += p.Progress()
+	}
+	return n
+}
+
+// grew records the size of a string or array built by the program.
+func (p *StepPool) grew(n int) {
+	if p != nil && n > p.growth {
+		p.growth = n
+	}
+}
+
+// checkpoint notes, every window of steps, whether the run progressed in it.
+func (p *StepPool) checkpoint() {
+	if p.base == 0 {
+		p.base = p.Max
+		p.nextCheck = max(p.base/stepWindows, 1)
+	}
+	if p.Used < p.nextCheck {
+		return
+	}
+	p.nextCheck += max(p.base/stepWindows, 1)
+	cur := p.progress()
+	p.recent = cur != p.lastP
+	p.lastP = cur
+}
+
+// extend grants another base budget when the run is still progressing.
+func (p *StepPool) extend() bool {
+	if !p.Adaptive || p.Extended >= maxStepExtensions || p.base == 0 {
+		return false
+	}
+	if !p.recent && p.progress() == p.lastP {
+		return false
+	}
+	p.Extended++
+	p.Max += p.base
+	return true
+}
 
 // SetStepPool makes the interpreter draw its steps from pool as well.
 func (rt *Interp) SetStepPool(pool *StepPool) { rt.pool = pool }
@@ -182,9 +260,8 @@ func (rt *Interp) note(msg string) { rt.notes = appendUnique(rt.notes, msg) }
 
 // RunModule executes module-level statements.
 func (rt *Interp) RunModule(body []ast.Stmt) {
-	for _, s := range body {
-		rt.exec(s)
-	}
+	rt.execBlock(body)
+	rt.endBody()
 }
 
 // WasCalled reports whether a procedure of this module has already run.
@@ -270,17 +347,13 @@ func (rt *Interp) callProcRef(proc *ast.Proc, args []Value, argExprs []ast.Expr)
 		}
 	}
 	rt.scopes = append(rt.scopes, scope)
-	for _, s := range proc.Body {
-		if rt.halted {
-			break
-		}
-		rt.exec(s)
-		if rt.exited {
-			rt.exited = false
-			rt.exitWhat = ""
-			break
-		}
-	}
+	savedHandler, savedIn := rt.errHandler, rt.inHandler
+	rt.errHandler, rt.inHandler = "", false
+	rt.execBlock(proc.Body)
+	rt.endBody()
+	rt.exited = false
+	rt.exitWhat = ""
+	rt.errHandler, rt.inHandler = savedHandler, savedIn
 	ret := VEmpty
 	if proc.Kind == ast.ProcFunction || proc.Kind == ast.ProcProperty && proc.PropKind != "let" && proc.PropKind != "set" {
 		if v, ok := scope[strings.ToLower(proc.Name)]; ok {

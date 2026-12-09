@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Execution chain** (#26): the report puts the layers of a dropper in one tree, `chain` in JSON (schema 1.8.0) and a compact tree at the top of the text report. Each layer has its type, SHA-256, size, how it was reached (`embedded_object`, `altchunk`, `archive_member`, `email_attachment`, `onenote_file`, `script_stage`, `written_file`, `decoded_payload`, `command`), its verdict, main findings and network indicators, and points to the report entry and child report it comes from. RFQ_240140 reads DOCX → `altChunk` RTF → VBS → PowerShell command → deobfuscated stage → stage read back from the dropped `.Dal` file → deobfuscated third stage.
+- **STIX 2.1 and MISP output** (#26): `--format stix` emits a STIX 2.1 bundle (a `malware-analysis` object for the run, `file` observables for the input and every layer, `process` observables for commands, URL, domain and IPv4 observables, indicators with patterns, and `related-to` relationships along the chain); `--format misp` emits a MISP event (`file` objects linked with `contains`, `drops`, `derived-from` and `executes` references, `process` objects, network attributes, `vulnerability` attributes for CVEs, and tags for the verdict, findings and CVEs). Generated offline, with raw values. Indicators seen only as strings in the file get a low confidence (`to_ids` off); those used or produced at run time get a high one. The bundles pass the OASIS `stix2-validator` in strict mode and the events load in PyMISP.
+- `GoTo` and line-number labels are followed by the VBA/VBScript interpreter, out of nested `If`, `Select`, `With` and loop blocks; GoTo loops are bounded like other loops. `Err.Raise` jumps to the `On Error GoTo` handler, and `Resume <label>` leaves it (#26).
+- Plain-text VBA inside archives and emails (exported `.bas`/`.cls`/`.frm` modules, macro code saved as `.txt`) is analysed like `--input-format vba`, as a child report (#26).
+
+### Changed
+
+- The default step budget adapts: when it runs out while the run is still recording events or building larger strings and arrays, it is extended, up to five times, and the report says so; a run that only loops stops at the base budget. An explicit `--max-steps` stays a hard limit (#26).
+- `--dump-payloads` manifests name archive members, email attachments and OneNote files as such in `kind`.
+
 ## [0.8.0] - 2026-12-08
 
 Script loaders are now first-class input: VBScript stages are followed with their classes and the payloads they hide in comment lines, PowerShell is deobfuscated statically down to the shellcode loader, and obfuscator.io JavaScript in HTA droppers has its strings resolved. Tested on 82 MalwareBazaar samples of 2026-11-24, 245 recent samples and the 2026 corpus (1,019 files): 16 verdicts go up and none go down.

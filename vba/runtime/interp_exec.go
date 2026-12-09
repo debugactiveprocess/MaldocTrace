@@ -17,6 +17,9 @@ func (rt *Interp) exec(s ast.Stmt) {
 		rt.assign(st.LHS, rt.eval(st.RHS))
 	case *ast.CallStmt:
 		rt.eval(st.CallExpr)
+		if isErrRaise(st.CallExpr) {
+			rt.raiseError()
+		}
 	case *ast.Dim:
 		for d := st; d != nil; d = d.Next {
 			rt.execDim(d)
@@ -34,29 +37,21 @@ func (rt *Interp) exec(s ast.Stmt) {
 					rt.note("conditional expression unresolved, branch explored speculatively: " + v.Unknown)
 					prev := rt.speculate
 					rt.speculate = true
-					for _, x := range b.Body {
-						rt.exec(x)
-					}
+					rt.execBlock(b.Body)
 					rt.speculate = prev
 					return
 				} else if v.Truthy() {
-					for _, x := range b.Body {
-						rt.exec(x)
-					}
+					rt.execBlock(b.Body)
 					return
 				}
 				continue
 			}
 			if rt.condTruth(b.Cond) {
-				for _, x := range b.Body {
-					rt.exec(x)
-				}
+				rt.execBlock(b.Body)
 				return
 			}
 		}
-		for _, x := range st.Else {
-			rt.exec(x)
-		}
+		rt.execBlock(st.Else)
 	case *ast.Select:
 		rt.execSelect(st)
 	case *ast.For:
@@ -72,17 +67,31 @@ func (rt *Interp) exec(s ast.Stmt) {
 		rt.exitWhat = st.What
 	case *ast.OnError:
 		rt.onErr = st.ResumeNext
+		switch {
+		case st.GotoLabel != "":
+			rt.errHandler = strings.ToLower(st.GotoLabel)
+		case st.GotoZero, st.ResumeNext:
+			rt.errHandler = ""
+		}
 	case *ast.With:
 		rt.withStack = append(rt.withStack, rt.eval(st.Obj))
-		for _, x := range st.Body {
-			rt.exec(x)
-		}
+		rt.execBlock(st.Body)
 		rt.withStack = rt.withStack[:len(rt.withStack)-1]
 	case *ast.End:
 		rt.exited = true
 		rt.exitWhat = "end"
-	case *ast.Goto, *ast.Resume, *ast.Label:
-		rt.note("unsupported control flow (GoTo/Resume/label) ignored")
+	case *ast.Goto:
+		rt.jump(st.Label)
+	case *ast.Resume:
+		rt.inHandler = false
+		if st.Label != "" && st.Label != "0" {
+			rt.jump(st.Label)
+		} else {
+			// The statement that raised the error is not tracked: execution
+			// continues after the handler's Resume instead of returning there.
+			rt.note("Resume without a label continues after the error handler")
+		}
+	case *ast.Label:
 	case *ast.Stop:
 	case *ast.Noop:
 		rt.note("unsupported statement encountered")
@@ -142,6 +151,7 @@ func (rt *Interp) execDim(d *ast.Dim) {
 			}
 		}
 		rt.arrays[name] = &arrayData{lower: lower, elems: elems}
+		rt.pool.grew(len(elems))
 		if d.ReDim {
 			// A variable declared without bounds (Dim x / Dim x()) now
 			// holds the array; it shares the element slice, so element
@@ -196,12 +206,9 @@ func (rt *Interp) execFor(f *ast.For) {
 		}
 		iters++
 		rt.setVar(name, VFloat(i))
-		for _, s := range f.Body {
-			rt.exec(s)
-			if rt.exited {
-				rt.leaveLoop("for")
-				return
-			}
+		if rt.execBlock(f.Body); rt.exited {
+			rt.leaveLoop("for")
+			return
 		}
 		i += step
 	}
@@ -225,12 +232,9 @@ func (rt *Interp) execForEach(f *ast.ForEach) {
 			break
 		}
 		rt.setVar(strings.ToLower(f.Var), e)
-		for _, s := range f.Body {
-			rt.exec(s)
-			if rt.exited {
-				rt.leaveLoop("for")
-				return
-			}
+		if rt.execBlock(f.Body); rt.exited {
+			rt.leaveLoop("for")
+			return
 		}
 	}
 }
@@ -243,12 +247,9 @@ func (rt *Interp) execWhile(w *ast.While) {
 			break
 		}
 		iters++
-		for _, s := range w.Body {
-			rt.exec(s)
-			if rt.exited {
-				rt.leaveLoop("while")
-				return
-			}
+		if rt.execBlock(w.Body); rt.exited {
+			rt.leaveLoop("while")
+			return
 		}
 	}
 }
@@ -267,16 +268,8 @@ func (rt *Interp) execDo(d *ast.DoLoop) {
 				break
 			}
 		}
-		loopExit := false
-		for _, s := range d.Body {
-			rt.exec(s)
-			if rt.exited {
-				rt.leaveLoop("do")
-				loopExit = true
-				break
-			}
-		}
-		if loopExit {
+		if rt.execBlock(d.Body); rt.exited {
+			rt.leaveLoop("do")
 			break
 		}
 		if d.PostCond != nil {
@@ -292,16 +285,12 @@ func (rt *Interp) execSelect(sel *ast.Select) {
 	test := rt.eval(sel.Test)
 	for _, c := range sel.Cases {
 		if len(c.Exprs) == 0 {
-			for _, s := range c.Body {
-				rt.exec(s)
-			}
+			rt.execBlock(c.Body)
 			return
 		}
 		for _, ce := range c.Exprs {
 			if rt.valuesEqual(test, rt.eval(ce)) {
-				for _, s := range c.Body {
-					rt.exec(s)
-				}
+				rt.execBlock(c.Body)
 				return
 			}
 		}

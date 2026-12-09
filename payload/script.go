@@ -2,6 +2,7 @@ package payload
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -66,6 +67,8 @@ func ClassifyFile(name string, b []byte) (kind string, script bool) {
 		return "JScript script", true
 	case ext == ".html" || ext == ".htm" || strings.Contains(low, "<script"):
 		return "HTML with script", true
+	case isVBASource(ext, low):
+		return VBASourceKind, false
 	case strings.Contains(low, "wscript.") || strings.Contains(low, "createobject("):
 		return "VBScript/JScript script", true
 	case strings.Contains(low, "powershell") || strings.Contains(low, "invoke-") || strings.Contains(low, "iex"):
@@ -92,4 +95,38 @@ func looksText(b []byte) bool {
 		}
 	}
 	return bad*20 < len(b)
+}
+
+// VBASourceKind is plain-text VBA source (an exported module, or macro code
+// saved as .txt) found inside an archive or attached to an email.
+const VBASourceKind = "VBA source"
+
+// vbaProcRe matches a procedure header at the start of a line.
+var vbaProcRe = regexp.MustCompile(`(?m)^[ \t]*(?:(?:public|private|friend|static)[ \t]+)*(?:sub|function)[ \t]+[a-z_][a-z0-9_]*[ \t]*\(`)
+
+// vbaMarkers only occur in VBA (Office) code, not in VBScript.
+var vbaMarkers = []string{"attribute vb_", "#if vba7", "ptrsafe", "declare function", "declare sub",
+	"autoopen", "auto_open", "document_open", "workbook_open", "autoexec", "autoclose", "auto_close", "document_close",
+	"thisdocument", "activedocument", "thisworkbook", "activeworkbook", "activesheet", " as string", " as long", " as object", " as variant"}
+
+// isVBASource recognises VBA source text: by the extension of an exported
+// module (.bas, .cls, .frm) or .vba, or by procedures whose content uses
+// VBA-only constructs. Text that drives WScript is left to the VBScript case.
+func isVBASource(ext, low string) bool {
+	if !vbaProcRe.MatchString(low) || !strings.Contains(low, "end sub") && !strings.Contains(low, "end function") {
+		return false
+	}
+	switch ext {
+	case ".bas", ".cls", ".frm", ".vba":
+		return true
+	}
+	if strings.Contains(low, "wscript.") {
+		return false
+	}
+	for _, m := range vbaMarkers {
+		if strings.Contains(low, m) {
+			return true
+		}
+	}
+	return false
 }

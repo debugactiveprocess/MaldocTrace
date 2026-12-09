@@ -5,7 +5,7 @@ package report
 import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
-const SchemaVersion = "1.7.0"
+const SchemaVersion = "1.8.0"
 
 // MethodVBEWrite prefixes the Method of decoded strings that are VBA source
 // written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,
@@ -70,9 +70,48 @@ type Report struct {
 	Checks []string `json:"checks,omitempty"`
 	// Children are the reports of files found inside this one: embedded
 	// documents and objects, archive members, email attachments.
-	Children   []Child `json:"children,omitempty"`
-	DurationMs int64   `json:"duration_ms"`
-	Stats      Stats   `json:"stats"`
+	Children []Child `json:"children,omitempty"`
+	// Chain is the execution chain: the analysed file and every layer
+	// reached from it (embedded and archived files, files written by the
+	// code, decoded payloads, launched commands), as one tree. It is set on
+	// the top-level report only; child reports are part of it.
+	Chain      *Layer `json:"chain,omitempty"`
+	DurationMs int64  `json:"duration_ms"`
+	Stats      Stats  `json:"stats"`
+}
+
+// Layer is one step of the execution chain.
+type Layer struct {
+	// ID is the layer's position in the tree ("1", "1.2", "1.2.1").
+	ID string `json:"id"`
+	// Type is the format of an analysed file (ooxml, rtf, vbscript...),
+	// the file type of an artifact or payload, or "command".
+	Type string `json:"type"`
+	Name string `json:"name,omitempty"`
+	// SHA256 and Size identify the layer's content (empty for a command).
+	SHA256 string `json:"sha256,omitempty"`
+	Size   int64  `json:"size,omitempty"`
+	// ReachedBy tells how the layer was reached from its parent: input,
+	// embedded_object, archive_member, email_attachment, onenote_file,
+	// script_stage, written_file, decoded_payload, command.
+	ReachedBy string `json:"reached_by"`
+	// Location is where the layer was found in its parent (stream, member
+	// path, file path written by the code), or the command line.
+	Location string `json:"location,omitempty"`
+	// Ref is the ID of the entry the layer comes from in the report that
+	// holds it (artifact-N, payload-N, command-N); Report is the path of
+	// that report in children ("" for the top level, "0.2" for
+	// children[0].report.children[2]).
+	Ref    string `json:"ref,omitempty"`
+	Report string `json:"report,omitempty"`
+	// Verdict is set for layers analysed as a file of their own.
+	Verdict string `json:"verdict,omitempty"`
+	// Findings are the main findings of the layer (kinds, deduplicated).
+	Findings []string `json:"findings,omitempty"`
+	// Indicators are the network indicators (URLs, domains, IPv4
+	// addresses) found at this layer.
+	Indicators []string `json:"indicators,omitempty"`
+	Children   []*Layer `json:"children,omitempty"`
 }
 
 // Child is the analysis of a file found inside the analysed one.

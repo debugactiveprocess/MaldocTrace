@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/debugactiveprocess/MaldocTrace/extractor"
 	"github.com/debugactiveprocess/MaldocTrace/payload"
@@ -76,6 +77,10 @@ func processChildren(ctx context.Context, r *report.Report, files []childFile, o
 				emulateScript(ctx, r, f, kind, text, opts)
 			}
 			recoverScriptCommands(r, text, id, src)
+		case kind == payload.VBASourceKind:
+			// Macro source shipped as text: analysed like --input-format vba.
+			analyzeVBAChild(ctx, r, f, opts)
+			continue
 		case kind == payload.ISOKind:
 			addFinding(r, report.StaticFinding{Kind: "embedded_disk_image", Severity: "high", Location: f.location, Target: f.name,
 				Detail: "ISO disk image carried by the document; Windows mounts it on a double click and its files (often a shortcut and a DLL) are analysed below"})
@@ -108,6 +113,27 @@ func processChildren(ctx context.Context, r *report.Report, files []childFile, o
 		cr.File.Name = f.name
 		r.Children = append(r.Children, report.Child{Source: f.source, Name: f.location, Report: cr})
 	}
+}
+
+// analyzeVBAChild analyses plain-text VBA source found in a container as a
+// child report, within the nesting limit.
+func analyzeVBAChild(ctx context.Context, r *report.Report, f childFile, opts Options) {
+	if opts.depth >= opts.Limits.MaxNestedDepth {
+		r.LimitsHit = append(r.LimitsHit, "MaxNestedDepth")
+		r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "warning", Stage: "embedded",
+			Message: "nesting depth limit reached; " + f.location + " was not analysed"})
+		return
+	}
+	child := opts
+	child.depth++
+	if dl, ok := ctx.Deadline(); ok {
+		if left := time.Until(dl); left > 0 && left < child.Timeout {
+			child.Timeout = left
+		}
+	}
+	cr := AnalyzeVBA(scriptText(f.data), r.File.Path+"!"+f.location, child)
+	cr.File.Name = f.name
+	r.Children = append(r.Children, report.Child{Source: f.source, Name: f.location, Report: cr})
 }
 
 // embeddedFiles converts the extractor's embedded objects to child files.
