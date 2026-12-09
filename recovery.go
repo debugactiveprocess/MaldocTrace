@@ -123,6 +123,7 @@ func recoverCommands(r *report.Report) {
 		if resolution != "resolved" {
 			r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "warning", Stage: "commands", Message: "incomplete command resolution", EvidenceIDs: []string{id}})
 		}
+		recoverEchoDecoded(r, cmd, id, src, &total)
 		if kind != "PowerShell" {
 			continue
 		}
@@ -483,4 +484,70 @@ func addPowerShellFileStages(r *report.Report, script, derivedFrom string, src r
 		r.DecodedPayloads = append(r.DecodedPayloads, p)
 		addDeobfuscatedPowerShell(r, text, p.ID, src, total)
 	}
+}
+
+// recoverEchoDecoded rebuilds the files a command line writes with echo and
+// decodes with certutil (see payload.EchoDecode): a script becomes a
+// decoded payload, expanded like cmd.exe when it is a batch file, with its
+// indicators and commands; a binary becomes an artifact.
+func recoverEchoDecoded(r *report.Report, cmd, derivedFrom string, src report.Source, total *int) {
+	for _, d := range payload.EchoDecode(cmd) {
+		if *total >= 4*payload.MaxPayloadBytes {
+			return
+		}
+		*total += len(d.Data)
+		enc, method := "Base64", "certutil -decode"
+		if d.Hex {
+			enc, method = "hex", "certutil -decodehex"
+		}
+		sum := sha256.Sum256(d.Data)
+		name := d.Path
+		if i := strings.LastIndexAny(name, `\/`); i >= 0 {
+			name = name[i+1:]
+		}
+		if !printableText(d.Data) {
+			typ, facts := payload.DescribeBinary(d.Data)
+			r.Artifacts = append(r.Artifacts, report.Artifact{Name: name, Path: d.Path, SHA256: hex.EncodeToString(sum[:]), Size: len(d.Data),
+				Discovery: "decoded", FileType: typ, Facts: append([]string{"written with echo and decoded with " + method + " by " + derivedFrom}, facts...), Raw: d.Data})
+			continue
+		}
+		text := string(d.Data)
+		low := strings.ToLower(d.Path)
+		lang := ""
+		if strings.HasSuffix(low, ".bat") || strings.HasSuffix(low, ".cmd") {
+			lang = "batch"
+		}
+		id := fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1)
+		r.DecodedPayloads = append(r.DecodedPayloads, report.DecodedPayload{ID: id, Kind: "file written with echo and " + method + " → " + d.Path,
+			Category: "script", Language: lang, Content: text, Raw: d.Data, DerivedFrom: derivedFrom, Encoding: []string{enc},
+			Depth: 1, Status: "decoded", Size: len(d.Data), SHA256: hex.EncodeToString(sum[:])})
+		scanEvidenceOpts(r, text, "decoded_payload", id, src, true)
+		script := text
+		if lang == "batch" {
+			if deob := payload.DeobfuscateBatch(text); deob != "" && deob != strings.TrimSpace(text) {
+				h := sha256.Sum256([]byte(deob))
+				did := fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1)
+				r.DecodedPayloads = append(r.DecodedPayloads, report.DecodedPayload{ID: did, Kind: "batch variable expansion of " + d.Path,
+					Category: "script", Language: "batch", Content: deob, Raw: []byte(deob), DerivedFrom: id, Encoding: []string{"batch set/%VAR% expansion"},
+					Depth: 2, Status: "decoded", Size: len(deob), SHA256: hex.EncodeToString(h[:])})
+				scanEvidenceOpts(r, deob, "decoded_payload", did, src, true)
+				script, id = deob, did
+			}
+		}
+		recoverScriptCommands(r, script, id, src)
+	}
+}
+
+// printableText reports data that is text (a script), not binary.
+func printableText(b []byte) bool {
+	if len(b) == 0 {
+		return false
+	}
+	bad := 0
+	for _, c := range b {
+		if c < 0x09 || (c > 0x0D && c < 0x20) || c == 0x7F {
+			bad++
+		}
+	}
+	return bad*50 < len(b)
 }

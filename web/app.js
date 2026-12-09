@@ -365,6 +365,10 @@ function reportSections(r, it, top) {
     out.push(collapsible('Decoded payloads (' + r.decoded_payloads.length + ')', r.decoded_payloads.length <= 4,
       r.decoded_payloads.map((p) => el('div', { class: 'child' },
         el('div', { class: 'sub mono' }, p.id + ' · ' + p.kind + ' · ' + (p.size || 0) + ' bytes' + (p.sha256 ? ' · sha256 ' + p.sha256 : '')),
+        p.file_type ? el('div', { class: 'ttl' }, p.file_type) : null,
+        (p.facts || []).concat(p.details || []).length
+          ? el('ul', { class: 'facts' }, (p.facts || []).concat(p.details || []).map((f) => el('li', {}, f)))
+          : null,
         el('pre', { class: 'code' }, clip(p.normalized_content || p.content || '', 200000))))));
   }
   if (r.decoded_strings && r.decoded_strings.length) {
@@ -419,10 +423,10 @@ function indicatorTable(list) {
     const raw = el('button', { class: 'btn small', onclick: (e) => copy(i.value, e.target) }, 'copy');
     const fanged = el('button', { class: 'btn small', onclick: (e) => copy(d, e.target) }, 'copy defanged');
     return el('tr', {},
-      el('td', {}, el('span', { class: 'kind' }, i.type)),
+      el('td', { class: 'nw' }, el('span', { class: 'kind' }, i.type)),
       el('td', { class: 'm' }, d),
-      el('td', {}, i.discovery || ''),
-      el('td', {}, raw, ' ', fanged));
+      el('td', { class: 'nw' }, i.discovery || ''),
+      el('td', { class: 'nw' }, raw, ' ', fanged));
   });
   const all = (fn) => list.map((i) => fn(i)).join('\n');
   return [
