@@ -75,6 +75,9 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 			if f.Detail != "" {
 				fmt.Fprintf(&b, "      Detail: %s\n", f.Detail)
 			}
+			if len(f.Attack) > 0 {
+				fmt.Fprintf(&b, "      ATT&CK: %s\n", strings.Join(f.Attack, ", "))
+			}
 			for i, ev := range f.Evidence {
 				if i == 10 {
 					fmt.Fprintf(&b, "      ... %d more in JSON static_findings\n", len(f.Evidence)-i)
@@ -92,6 +95,9 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 			}
 			fmt.Fprintf(&b, "  [%s] %s\n      Command: %s\n      Receiver: %s.%s\n      Source: %s\n      Discovery: %s\n      Execution: %s\n      Resolution: %s\n",
 				c.ID, c.Kind, c.CommandLine, c.Receiver, c.Method, srcText(c.Source), c.Discovery, c.Execution, c.Resolution)
+			if len(c.Attack) > 0 {
+				fmt.Fprintf(&b, "      ATT&CK: %s\n", strings.Join(c.Attack, ", "))
+			}
 		}
 	}
 	if len(r.DecodedPayloads) > 0 {

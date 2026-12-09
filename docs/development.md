@@ -22,6 +22,17 @@ On Windows:
 go build -o maldocTrace.exe ./cmd/maldoctrace
 ```
 
+## Web version
+
+The browser version lives in `web/` (static HTML, CSS and JavaScript, no build step) and `cmd/maldoctrace-wasm` (the bridge between JavaScript and `internal/webapi`, which runs the analysis, renderers and exports exactly as the CLI does).
+
+```bash
+web/build.sh                          # or web/build.ps1 on Windows: builds web/maldoctrace.wasm and copies wasm_exec.js
+python3 -m http.server -d web 8000    # then open http://localhost:8000
+```
+
+Tests: `GOOS=js GOARCH=wasm go test` runs the engine's tests under Node (put `$(go env GOROOT)/lib/wasm` on `PATH`), and `web/test/smoke.mjs` loads the page in headless Chromium with Playwright, analyses synthetic inputs and checks that no request leaves the page. The [Pages workflow](../.github/workflows/pages.yml) deploys the site for every release tag.
+
 ## Project layout
 
 ```
@@ -41,6 +52,10 @@ lnk/               Windows shortcut (MS-SHLLINK) parser
 pdf/               PDF objects, stream filters, standard security handler, actions and JavaScript
 internal/cfbtest   Builders for synthetic OLE files and BIFF8 macro workbooks used by tests
 internal/lnktest   Builder for synthetic shortcuts used by tests
+internal/webapi    What the browser version calls: analysis, renderers, exports, password ZIP
+cmd/maldoctrace-wasm  WebAssembly bridge for the browser version
+web/               The browser version (page, worker, service worker)
+attack/            MITRE ATT&CK mapping of findings and commands
 ```
 
 ## Testing

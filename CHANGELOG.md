@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Web version** (#35): MaldocTrace in the browser, at https://debugactiveprocess.github.io/MaldocTrace/. The engine is compiled to WebAssembly and runs in a Web Worker in the page; the file is never uploaded. The page shows the verdict, execution chain, findings with ATT&CK techniques, commands, indicators (defanged, copyable raw or defanged), decoded payloads and strings, the shortcut and PDF structure and child reports, with the CLI's text and JSON output in tabs. Reports download as JSON, text, STIX 2.1 or MISP, and recovered files as a ZIP encrypted with the password `infected`, only after an explicit confirmation. Several files can be analysed at once, with a summary table and a combined JSON export, and the page works offline once opened (installable as an app). Options: passwords, time limit, step limit, input format and nesting depth.
+  - Privacy: a Content Security Policy that forbids network requests, no third-party scripts, analytics, cookies or storage; the worker removes its network functions once the engine is loaded; everything from a sample is rendered as text.
+  - Built and deployed to GitHub Pages by a workflow on every release tag. CI runs the engine's tests under WebAssembly (Node), tracks the size of the `.wasm` (about 4 MB gzipped) and runs a headless browser smoke test that checks verdicts and that no request leaves the page.
+- **MITRE ATT&CK techniques** on static findings and commands: `attack` in the JSON report (schema 1.10.0) and an `ATT&CK:` line in the text report. Findings are mapped by kind (for example `lnk_double_extension` → T1036.007, `pdf_javascript` → T1059.007, `vba_stomping` → T1564.007) and commands by what they run (PowerShell, `cmd`, `mshta`, `rundll32`, `regsvr32`, WMI, `certutil -decode`, downloads, scheduled tasks, Run keys, encoded and hidden-window flags). A finding with no clear technique gets none.
+- Fuzzing in CI now covers the shortcut and PDF parsers.
+
 ## [0.9.0] - 2026-12-09
 
 Windows shortcuts and PDF documents are analysed, the execution chain puts every layer of a dropper in one tree, and the analysis exports to STIX 2.1 and MISP. The VBE/VBS loaders that still ended `unknown` are followed to their commands, persistence and downloads. Tested on the 2026 corpus (1,022 files), 755 recent MalwareBazaar samples, the 2026-11-24 batch (82), 60 recent shortcuts and 97 recent PDFs: 123 verdicts go up and none go down.

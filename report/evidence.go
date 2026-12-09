@@ -22,6 +22,8 @@ type Command struct {
 	Execution   string             `json:"execution"`
 	Resolution  string             `json:"resolution"`
 	EvidenceIDs []string           `json:"evidence_ids"`
+	// Attack lists the MITRE ATT&CK techniques the command line uses.
+	Attack []string `json:"attack,omitempty"`
 }
 type DecodedPayload struct {
 	ID       string `json:"id"`

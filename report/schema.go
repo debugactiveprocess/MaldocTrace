@@ -5,7 +5,7 @@ package report
 import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
-const SchemaVersion = "1.9.0"
+const SchemaVersion = "1.10.0"
 
 // MethodVBEWrite prefixes the Method of decoded strings that are VBA source
 // written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,
@@ -287,6 +287,8 @@ type StaticFinding struct {
 	Detail   string `json:"detail,omitempty"`
 	// Evidence lists supporting values (e.g. p-code strings missing from source).
 	Evidence []string `json:"evidence,omitempty"`
+	// Attack lists the MITRE ATT&CK techniques the finding shows.
+	Attack []string `json:"attack,omitempty"`
 }
 
 // MacroSheet is an Excel 4.0 macro sheet.
