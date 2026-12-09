@@ -1,7 +1,7 @@
 """Build platform wheels that ship the MaldocTrace release binaries.
 
 Usage:
-    python python/build_wheels.py --version 0.9.0 --dist dist --out wheels
+    python python/build_wheels.py --version 1.0.0 --dist dist --out wheels
 
 ``--dist`` holds the release archives produced by the release workflow
 (maldocTrace_<version>_<goos>_<goarch>.zip / .tar.gz). For each one a wheel
@@ -42,7 +42,7 @@ SUMMARY = (
 )
 KEYWORDS = "malware-analysis,maldoc,vba,onenote,dfir,incident-response,ioc"
 CLASSIFIERS = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Information Technology",
     "Intended Audience :: System Administrators",
