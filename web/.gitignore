@@ -1,0 +1,3 @@
+# Built by web/build.sh (or the Pages workflow), not committed.
+maldoctrace.wasm
+wasm_exec.js

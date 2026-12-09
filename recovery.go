@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"github.com/debugactiveprocess/MaldocTrace/attack"
 	"github.com/debugactiveprocess/MaldocTrace/indicators"
 	"github.com/debugactiveprocess/MaldocTrace/payload"
 	"github.com/debugactiveprocess/MaldocTrace/report"
@@ -396,6 +397,14 @@ func finalizeReport(r *report.Report) {
 		r.SemanticCoverage = "partial"
 	}
 	r.Stats.IOCCount = len(r.IOCs)
+	for i := range r.StaticFindings {
+		r.StaticFindings[i].Attack = attack.ForFinding(r.StaticFindings[i].Kind)
+	}
+	for i := range r.Commands {
+		if !strings.HasPrefix(r.Commands[i].Execution, "not executed") {
+			r.Commands[i].Attack = attack.ForCommand(r.Commands[i].CommandLine, r.Commands[i].Receiver)
+		}
+	}
 	computeVerdict(r)
 	r.Chain = buildChain(r)
 }

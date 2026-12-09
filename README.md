@@ -14,6 +14,8 @@ Give it a Word or Excel file, an RTF, a OneNote section, a PDF, a Windows shortc
 
 Every result points back to where it came from: the module and line of the macro, the sheet and cell, the PDF object, the shortcut field.
 
+**Try it in your browser:** [debugactiveprocess.github.io/MaldocTrace](https://debugactiveprocess.github.io/MaldocTrace/). The same engine runs there as WebAssembly, inside your browser tab: the file is never uploaded.
+
 ## Quick start
 
 Install it (one static binary, no dependencies):
@@ -76,7 +78,7 @@ See [real examples](https://github.com/debugactiveprocess/MaldocTrace/blob/main/
 | Option | What it does |
 |---|---|
 | `--format text` | Readable report (default). |
-| `--format json` / `jsonl` | The full report (schema `1.9.0`): every indicator, payload and diagnostic. `jsonl` gives one line per file for `--recursive`. The fields are described in the [JSON reference](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/json-report.md). |
+| `--format json` / `jsonl` | The full report (schema `1.10.0`): every indicator, payload and diagnostic. `jsonl` gives one line per file for `--recursive`. The fields are described in the [JSON reference](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/json-report.md). |
 | `--format stix` / `misp` | A STIX 2.1 bundle or a MISP event of the analysis, for MISP, OpenCTI or TheHive. |
 | `--dump-payloads DIR` | Saves decoded payloads and dropped files with neutral extensions (`.bin`, `.txt`), so nothing runs on a double click. |
 | `--password PW` | A password to try on encrypted documents and archives (repeatable). |
@@ -87,6 +89,14 @@ See [real examples](https://github.com/debugactiveprocess/MaldocTrace/blob/main/
 Other commands: `maldoctrace inspect <file>` shows the container structure, `maldoctrace extract <file> --out <dir>` writes the macro source code.
 
 Exit codes: `0` analysis done (whatever the verdict), `1` error, `2` usage error, `3` `--fail-on` threshold met.
+
+## Web version
+
+[The web version](https://debugactiveprocess.github.io/MaldocTrace/) is the same engine compiled to WebAssembly, published on GitHub Pages for each release. Drop one or more files on the page to get the verdict, the execution chain, findings with their MITRE ATT&CK techniques, commands, indicators (shown defanged, copyable raw or defanged) and child reports, plus the text and JSON output of the command line. Reports can be downloaded as JSON, text, STIX 2.1 or MISP, and the recovered files as a ZIP with the password `infected`.
+
+Nothing leaves the browser: the page has no server side, its Content Security Policy forbids network requests, and the worker that runs the engine has its network functions removed once the engine is loaded. Once opened, the page also works offline (it can be installed as an app).
+
+It has the limits of a browser tab: files up to 64 MB, a time limit per file (60 seconds by default, up to 10 minutes) and less memory than the command-line tool. For larger files, batches of folders, `--dump-payloads` into a directory or pipelines, use the command line.
 
 ## Limits
 

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Analyse malicious documents in your browser: Office macros, RTF, OneNote, PDF, shortcuts and scripts. Nothing is uploaded.">
+<meta name="theme-color" content="#161b22">
+<title>MaldocTrace — malicious document analysis in your browser</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="md5.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="logo">Maldoc<span>Trace</span></div>
+  <span class="ver" id="engine-version">loading engine…</span>
+  <span class="local" title="The file is analysed by WebAssembly in this tab. It is never uploaded.">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 2 3.5v4C2 11 4.6 14.2 8 15c3.4-.8 6-4 6-7.5v-4L8 1Zm-1 10.2L4.3 8.5l1-1L7 9.2l3.7-3.7 1 1L7 11.2Z"/></svg>
+    Runs locally — nothing is uploaded
+  </span>
+  <nav>
+    <a href="https://github.com/debugactiveprocess/MaldocTrace" rel="noopener noreferrer">GitHub</a>
+    <a href="https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/features.md" rel="noopener noreferrer">Docs</a>
+  </nav>
+</header>
+
+<main>
+  <section class="drop" id="drop" tabindex="0" aria-label="Drop files here or choose files">
+    <div>
+      <b>Drop files here</b> or
+      <label class="btn primary" for="file-input">Choose files</label>
+      <input type="file" id="file-input" multiple hidden>
+      <div class="hint">Word, Excel, PowerPoint, RTF, OneNote, PDF, LNK, VBS/JS/HTA, emails and ZIP/7z archives (password <code>infected</code> is tried). Up to 64 MB per file.</div>
+    </div>
+    <div class="drop-actions">
+      <button class="btn" id="cancel" hidden>Stop analysis</button>
+    </div>
+  </section>
+
+  <details class="card options" id="options">
+    <summary>Options</summary>
+    <div class="opt-grid">
+      <label>Passwords for encrypted files and archives (one per line)
+        <textarea id="opt-passwords" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      </label>
+      <label>Time limit per file (seconds)
+        <input type="number" id="opt-timeout" min="5" max="600" value="60">
+      </label>
+      <label>Emulation step limit (empty: adaptive default)
+        <input type="number" id="opt-steps" min="1000" step="1000" placeholder="10000000">
+      </label>
+      <label>Input format
+        <select id="opt-format"><option value="">Detect automatically</option><option value="vba">Plain VBA source text</option></select>
+      </label>
+      <label>Nesting depth for embedded files
+        <input type="number" id="opt-depth" min="1" max="16" value="8">
+      </label>
+    </div>
+  </details>
+
+  <p class="privacy">Analysis runs in this browser tab with the same engine as the command-line tool, compiled to WebAssembly. The file is never sent anywhere: the page has no server side, makes no network request once loaded, and keeps nothing after you close it. Macros and scripts are emulated, never executed.</p>
+
+  <section class="card batch" id="batch" hidden>
+    <div class="batch-head">
+      <h3>Files</h3>
+      <button class="btn" id="dl-batch">Download all reports (JSON)</button>
+    </div>
+    <table>
+      <thead><tr><th>File</th><th>Size</th><th>Verdict</th><th>Score</th><th>SHA-256</th></tr></thead>
+      <tbody id="batch-rows"></tbody>
+    </table>
+  </section>
+
+  <section id="report"></section>
+</main>
+
+<footer>
+  <span id="footer-version">MaldocTrace</span>
+  <a href="https://github.com/debugactiveprocess/MaldocTrace/blob/main/LICENSE" rel="noopener noreferrer">Apache-2.0</a>
+  <a href="https://github.com/debugactiveprocess/MaldocTrace/issues" rel="noopener noreferrer">Report an issue</a>
+</footer>
+</body>
+</html>

@@ -1,8 +1,9 @@
 name: CI
 
 # Runs on every push to main and every pull request: formatting, vet, the
-# test suite, a short fuzzing pass over the main parsers, and a check that the
-# PyPI wheels can still be built from release-style archives.
+# test suite, a short fuzzing pass over the main parsers, a check that the
+# PyPI wheels can still be built from release-style archives, and the browser
+# version (tests under WebAssembly, build size, a headless browser smoke test).
 on:
   push:
     branches: [main]
@@ -40,6 +41,8 @@ jobs:
           - { pkg: "./extractor", target: FuzzRTF }
           - { pkg: "./extractor", target: FuzzBIFF }
           - { pkg: "./payload", target: FuzzDeobfuscateBatch }
+          - { pkg: "./lnk", target: FuzzParse }
+          - { pkg: "./pdf", target: FuzzParse }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -73,3 +76,31 @@ jobs:
           venv/bin/pip install wheels/*manylinux*x86_64*.whl
           venv/bin/maldoctrace version
           venv/bin/python -c "import maldoctrace; print(maldoctrace.__version__, maldoctrace.find_binary())"
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Engine tests under WebAssembly (Node)
+        run: |
+          export PATH="$(go env GOROOT)/lib/wasm:$PATH"
+          GOOS=js GOARCH=wasm go test -run '^Test' ./attack ./lnk ./pdf ./payload ./extractor ./indicators ./export ./emulation ./vba/... ./internal/webapi .
+      - name: Build the browser version and track its size
+        run: |
+          web/build.sh
+          raw=$(stat -c %s web/maldoctrace.wasm); gz=$(gzip -9c web/maldoctrace.wasm | wc -c)
+          echo "maldoctrace.wasm: $raw bytes, $gz bytes gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Investigate trimming (or TinyGo) if the download grows well past today's ~4 MB.
+          if [ "$gz" -gt 6291456 ]; then echo "gzipped engine over 6 MiB"; exit 1; fi
+      - name: Browser smoke test
+        run: |
+          cd web/test
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          node smoke.mjs
