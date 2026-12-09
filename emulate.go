@@ -108,7 +108,14 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 
 	// All modules share one step budget: the per-module limit alone would let a
 	// project with many modules run for (modules x budget) steps.
-	pool := &runtime.StepPool{Max: opts.RuntimeLimits.MaxSteps}
+	pool := &runtime.StepPool{Max: opts.RuntimeLimits.MaxSteps, Adaptive: !opts.RuntimeLimits.FixedSteps,
+		Progress: func() int { return len(host.Events()) }}
+	defer func() {
+		if pool.Extended > 0 {
+			r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "info", Stage: "emulation",
+				Message: fmt.Sprintf("step budget extended %d time(s), to %d steps, because the run was still recording events or building larger strings", pool.Extended, pool.Max)})
+		}
+	}()
 	for _, pm := range parsed {
 		d.ints[strings.ToLower(pm.ext.Name)] = runtime.New(pm.mod, pm.ext.Name, host, opts.RuntimeLimits)
 		d.ints[strings.ToLower(pm.ext.Name)].SetStepPool(pool)

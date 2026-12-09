@@ -161,6 +161,12 @@ func artifactKind(discovery string) string {
 	switch discovery {
 	case "embedded_object":
 		return "object embedded in the document"
+	case "archive_member":
+		return "member of the archive"
+	case "email_attachment":
+		return "email attachment"
+	case "onenote_file":
+		return "file embedded in the OneNote section"
 	case "virtual_file":
 		return "file written by the macro or script"
 	case "decoded", "decoded_payload":

@@ -52,14 +52,17 @@ Extract, deobfuscate and emulate the macros and print a report.
 Print the version and the JSON report schema version.
 .SH ANALYZE OPTIONS
 .TP
-.BI \-\-format " text|json|jsonl"
-Output format (default: text). jsonl prints one JSON object per file.
+.BI \-\-format " text|json|jsonl|stix|misp"
+Output format (default: text). jsonl prints one JSON object per file;
+stix prints a STIX 2.1 bundle and misp a MISP event (single file).
 .TP
 .BI \-\-timeout " duration"
 Per-file analysis timeout, for example 30s (default: 2m0s).
 .TP
 .BI \-\-max\-steps " N"
 Interpreter step budget, shared by all the VBA modules of a file (default: 10000000).
+The default is extended, up to five times, while the run is still
+recording events or building larger strings; an explicit value is a hard limit.
 .TP
 .BI \-\-input\-format " vba"
 Treat the input as plain VBA source text.

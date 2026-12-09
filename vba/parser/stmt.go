@@ -19,6 +19,15 @@ func startsExpr(t lexer.Token) bool {
 
 func (p *parser) parseStmt() ast.Stmt {
 	t := p.cur()
+	if t.Kind == lexer.Number && isLineNumber(t.Text) {
+		// A line number ("10 x = 1", "20: GoTo 10") is a label; the
+		// statement after it on the same line is parsed on its own.
+		p.advance()
+		if p.cur().Kind == lexer.Newline && p.cur().Text == ":" {
+			p.advance()
+		}
+		return &ast.Label{At: ast.At{P: t.Pos}, Name: t.Text}
+	}
 	if t.Kind == lexer.Ident {
 		low := strings.ToLower(t.Text)
 		// Label detection: "Name:" followed by separator.
@@ -57,15 +66,15 @@ func (p *parser) parseStmt() ast.Stmt {
 			return &ast.Stop{At: ast.At{P: t.Pos}}
 		case "goto":
 			p.advance()
-			return &ast.Goto{At: ast.At{P: t.Pos}, Label: p.expectIdent()}
+			return &ast.Goto{At: ast.At{P: t.Pos}, Label: p.labelRef()}
 		case "resume":
 			p.advance()
 			r := &ast.Resume{At: ast.At{P: t.Pos}}
 			if isWord(p.cur(), "Next") {
 				p.advance()
 				r.Next = true
-			} else if p.cur().Kind == lexer.Ident {
-				r.Label = p.advance().Text
+			} else {
+				r.Label = p.labelRef()
 			}
 			return r
 		case "call":
@@ -156,4 +165,27 @@ func (p *parser) parseAssignOrCall() ast.Stmt {
 		p.skipLine()
 		return &ast.Noop{At: ast.At{P: start}, Text: "expression"}
 	}
+}
+
+// labelRef reads the target of GoTo / Resume / On Error GoTo: a label name
+// or a line number.
+func (p *parser) labelRef() string {
+	t := p.cur()
+	if t.Kind == lexer.Ident || t.Kind == lexer.Number && isLineNumber(t.Text) {
+		p.advance()
+		return t.Text
+	}
+	return ""
+}
+
+func isLineNumber(s string) bool {
+	if s == "" || len(s) > 9 {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }

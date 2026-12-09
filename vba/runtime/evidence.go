@@ -29,13 +29,14 @@ func (rt *Interp) tick() bool {
 		rt.halted = true
 		return false
 	}
-	if rt.steps >= rt.lim.MaxSteps {
+	if rt.pool == nil && rt.steps >= rt.lim.MaxSteps {
 		rt.note(fmt.Sprintf("%s (%d steps): the emulation stopped early, possibly inside a decoding loop; rerun with a larger --max-steps", StepBudgetNote, rt.lim.MaxSteps))
 		rt.halted = true
 		return false
 	}
 	if rt.pool != nil {
-		if rt.pool.Used >= rt.pool.Max {
+		rt.pool.checkpoint()
+		if rt.pool.Used >= rt.pool.Max && !rt.pool.extend() {
 			rt.note(fmt.Sprintf("%s (%d steps shared by all modules): the emulation stopped early, possibly inside a decoding loop; rerun with a larger --max-steps", StepBudgetNote, rt.pool.Max))
 			rt.halted = true
 			return false

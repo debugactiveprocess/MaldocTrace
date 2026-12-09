@@ -117,9 +117,12 @@ func TestIsWithin(t *testing.T) {
 
 func TestArtifactKind(t *testing.T) {
 	cases := map[string]string{
-		"embedded_object": "object embedded in the document",
-		"virtual_file":    "file written by the macro or script",
-		"decoded":         "decoded payload",
+		"embedded_object":  "object embedded in the document",
+		"virtual_file":     "file written by the macro or script",
+		"decoded":          "decoded payload",
+		"archive_member":   "member of the archive",
+		"email_attachment": "email attachment",
+		"onenote_file":     "file embedded in the OneNote section",
 	}
 	for in, want := range cases {
 		if got := artifactKind(in); got != want {

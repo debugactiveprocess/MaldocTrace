@@ -204,6 +204,7 @@ func (rt *Interp) concat(a, b string) string {
 	if n < 256 {
 		return a + b
 	}
+	rt.pool.grew(n)
 	if len(a) > 0 {
 		p := unsafe.StringData(a)
 		if buf, ok := rt.concatBufs[p]; ok && len(buf) == len(a) && cap(buf)-len(buf) >= len(b) {

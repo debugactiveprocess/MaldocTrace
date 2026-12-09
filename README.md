@@ -11,7 +11,7 @@ Documents with no macros at all are covered too. Remote template injection, DDE 
 
 ## Features
 
-- **Container extraction**: OLE/CFB (`.doc`, `.xls`, `.ppt`, including the VBA project and OLE objects PowerPoint keeps in compressed `ExOleObjStg` records), OOXML (`.docx`, `.docm`, `.xlsx`, `.xlsm`, `.pptm`, with `altChunk` imports analysed as embedded files up to the input size limit), RTF and raw VBA text. Includes MS-OVBA decompression, UserForm control properties, and resource limits against zip bombs and malformed containers.
+- **Container extraction**: OLE/CFB (`.doc`, `.xls`, `.ppt`, including the VBA project and OLE objects PowerPoint keeps in compressed `ExOleObjStg` records), OOXML (`.docx`, `.docm`, `.xlsx`, `.xlsm`, `.pptm`, with `altChunk` imports analysed as embedded files up to the input size limit), RTF and raw VBA text (also inside archives and emails: exported modules and macro code saved as `.txt` are analysed like `--input-format vba`). Includes MS-OVBA decompression, UserForm control properties, and resource limits against zip bombs and malformed containers.
 - **Encrypted documents**: Excel's default password `VelvetSweatshop`, a short list of common passwords and any `--password` you give are tried against:
   - `.xls` workbooks encrypted with RC4 or RC4 CryptoAPI (`FILEPASS`), so cells and Excel 4.0 macro sheets can be read. The VBA project of an `.xls` is stored outside the encrypted stream and is always extracted;
   - OOXML files wrapped in `EncryptionInfo`/`EncryptedPackage` with ECMA-376 Standard (AES) or Agile (AES, SHA-1/256/384/512) encryption.
@@ -36,7 +36,7 @@ Documents with no macros at all are covered too. Remote template injection, DDE 
   - **Hidden modules**: a module in the VBA project (`dir` stream) that is missing from the `PROJECT` stream does not appear in the VBA editor but still runs (the EvilClippy technique); it is reported as `hidden_vba_module`.
 - **Payload hiding places**: cell values (`Sheets("x").Range("A1")`, `Cells(r, c)`), document properties (`BuiltInDocumentProperties("Comments")`, custom properties), document variables (`ActiveDocument.Variables`, from `.docx` settings and the `StwUser` table of `.doc` files) and UserForm controls (`TextBox.Text`, `Label.Caption`) are all available to the emulated macro.
 - **Document body text**: extracted from Word 97-2003 (piece table) and `.docx`. Droppers often hide their payload in the document body and read it back through `ActiveDocument.Paragraphs(n).Range.Text`.
-- **VBA interpreter**: a lexer, parser and bounded interpreter covering the subset of VBA that malware relies on: procedures, `ByRef` parameters, named arguments, conditional compilation, loops, arrays and the string built-ins. The default budget is 10 million steps, enough for script loaders that decode their next stage one character at a time.
+- **VBA interpreter**: a lexer, parser and bounded interpreter covering the subset of VBA that malware relies on: procedures, `ByRef` parameters, named arguments, conditional compilation, loops, arrays and the string built-ins. `GoTo` (labels and line numbers) is followed, out of nested blocks too, so code shuffled into blocks chained by jumps runs in order; `Err.Raise` reaches the `On Error GoTo` handler, where some droppers hide the payload, and `Resume <label>` leaves it. The default budget is 10 million steps and adapts: it is extended (up to five times) while the run is still recording events or building larger strings and arrays, so a decoder that needs more steps finishes, while a run that only loops stops at the base budget.
 - **Script loaders (VBScript, HTA, JavaScript)**: a `.vbs` file is emulated as a Windows Script Host script, and the scripts it writes and launches with `wscript`/`cscript` are followed stage by stage, each with `WScript.ScriptFullName` and `WScript.Arguments` set from the launch command. VBScript classes (`Class ... End Class`, `Property Get/Let/Set`, `Default` members, `New`, `Me`) and `Scripting.Dictionary` are supported. A stage can read back the file that launched it, so a payload hidden in fake comment lines (`'nc...`) is rebuilt and decrypted; the technique is reported as `self_read_payload` even when decryption is not reached. WMI queries (`Win32_Service`, `Win32_OperatingSystem`, `Win32_Process`...) answer as a plausible Windows 10 machine. JavaScript produced by obfuscator.io (rotated string array, Base64 + RC4 decoder) has its strings resolved statically, and a script that downloads with `XMLHTTP` and runs PowerShell is reported as `script_download_execute`.
 - **Self-modifying and self-replicating macros**: the VBE object model (`VBProject.VBComponents(...).CodeModule`: `Lines`, `InsertLines`, `ReplaceLine`, `DeleteLines`, `AddFromString`) is emulated over the module's real source and an empty `Normal.dotm`. A macro that decrypts its own body runs the decrypted code, the revealed lines are reported, and writing code into `Normal.dotm` is reported as `vba_self_replication`.
 - **Static deobfuscation**: constant folding of `Chr`/`StrReverse`/`Replace`/concatenation. Each value records how it was rebuilt (`concatenation+Chr`, `StrReverse`, ...).
@@ -62,6 +62,8 @@ Documents with no macros at all are covered too. Remote template injection, DDE 
   - stager configuration: `reverse_http(s)` host, port, URI, `User-Agent` and `Host` header (domain fronting), `reverse_tcp` IP and port, `URLDownloadToFile` URLs. These become indicators;
   - XOR decoder stubs (`xor byte [reg], imm8`) and single-byte XOR keys that reveal URLs;
   - PE files: subsystem, entry point, sections with entropy and RWX flags, imports grouped by behaviour (injection, network, persistence...), .NET and UPX markers, overlay and PDB path.
+- **Execution chain**: a dropper is usually several layers (DOCX → `altChunk` RTF → OLE Package → VBS → PowerShell stages). The report puts them in one tree, `chain` in JSON and a compact tree at the top of the text report: each layer with its type, SHA-256, size, how it was reached (embedded object, archive member, written file, decoded payload, command), its verdict, main findings and network indicators.
+- **STIX 2.1 and MISP output**: `--format stix` emits a STIX 2.1 bundle (a `malware-analysis` object, `file`/`process`/`url`/`domain-name`/`ipv4-addr` observables, indicators with patterns, and relationships along the chain); `--format misp` emits a MISP event (a `file` object per layer linked with `contains`/`drops`/`derived-from`/`executes` references, `process` objects for commands, network attributes, CVEs, and tags for the verdict and findings). Both are generated offline, for import into MISP, OpenCTI or TheHive/Cortex, with raw (not defanged) values. Indicators seen only as strings in the file get a low confidence (`to_ids` off in MISP); those the code used or produced at run time get a high one.
 - **Provenance everywhere**: commands, payloads and indicators carry evidence IDs (`event-3`, `command-1`, `payload-1`) and source locations. Secondary views refer to an item by its ID instead of repeating large blobs.
 - **Robust against hostile input**: each pipeline stage recovers from panics and records the failure as a diagnostic. A bad sample therefore never kills a batch run. The VBA pipeline and the container parsers are fuzzed.
 
@@ -112,7 +114,7 @@ go build -o maldocTrace.exe ./cmd/maldoctrace
 ```
 maldocTrace inspect <file>
 maldocTrace extract <file> --out <dir> [--force]
-maldocTrace analyze <file> [--format json|text|jsonl] [--timeout 30s] [--max-steps N]
+maldocTrace analyze <file> [--format text|json|jsonl|stix|misp] [--timeout 30s] [--max-steps N]
                            [--input-format vba] [--show-strings] [--dump-payloads DIR]
                            [--password PW]...
 maldocTrace analyze <dir> --recursive [--format jsonl] [--workers N]
@@ -122,14 +124,16 @@ maldocTrace version
 | Option | Description |
 |---|---|
 | `--format text` | Human-readable report (default). |
-| `--format json` | Full, versioned JSON report (schema `1.7.0`). It always includes indicators, diagnostics, decoded strings and full payload content. |
+| `--format json` | Full, versioned JSON report (schema `1.8.0`). It always includes indicators, diagnostics, decoded strings and full payload content. |
+| `--format stix` | STIX 2.1 bundle of the analysis (single file). |
+| `--format misp` | MISP event JSON of the analysis (single file), for the event import. |
 | `--format jsonl` | One JSON report per line, for batch analysis with `--recursive`. |
 | `--show-strings` | Text format only. Lists the reconstructed strings, deduplicated, with every module/procedure/line occurrence and the reconstruction method. |
 | `--dump-payloads DIR` | Writes decoded payloads and files dropped by the macro to `DIR/<input-sha256>/`, with a `manifest.json`. Files get neutral extensions (`.bin`, `.txt`), so nothing can run on a double-click. Existing files are never overwritten. |
 | `--password PW` | Extra password to try on encrypted documents, before the built-in list (`VelvetSweatshop` and common passwords). Repeat it to try several. |
 | `--pcode` | Analyse every module from the VBA rebuilt from its compiled p-code instead of its source (stomped modules always are). The JSON report includes the rebuilt code as `pcode_source`. |
 | `--input-format vba` | Analyze a plain-text VBA file. |
-| `--timeout`, `--max-steps` | Per-file time budget (default 2 minutes; emulation may use half of it) and interpreter step budget (default 10,000,000 steps, shared by all the VBA modules of a file). |
+| `--timeout`, `--max-steps` | Per-file time budget (default 2 minutes; emulation may use half of it) and interpreter step budget (default 10,000,000 steps, shared by all the VBA modules of a file, extended up to five times while the run is still progressing; an explicit `--max-steps` is a hard limit). |
 
 ### Evasive Word formats
 
@@ -474,6 +478,7 @@ For every file, `manifest.json` records the evidence ID, payload kind, detected 
 
 | Field | Content |
 |---|---|
+| `chain` | The execution chain as a tree of layers (top-level report only). Each layer has an `id` (`1`, `1.2`, `1.2.1`), `type`, `name`, `sha256`, `size`, `reached_by` (`input`, `embedded_object`, `altchunk`, `archive_member`, `email_attachment`, `onenote_file`, `script_stage`, `written_file`, `decoded_payload`, `command`), `location`, `ref` (the `artifact-N`, `payload-N` or `command-N` it comes from) and `report` (its child report: `0.2` is `children[0].report.children[2]`), plus `verdict`, `findings` and network `indicators`. |
 | `static_findings` | Template injection, external/embedded OLE objects, DDE, Equation Editor exploits, hyperlinks, hidden macro sheets, hidden VBA modules and VBA stomping, each with kind, severity, location, target and evidence. |
 | `macro_sheets` | Excel 4.0 macro sheets with visibility and every formula (cell, formula text, cached value). |
 | `document_properties` | Built-in and custom document properties and document variables. |
@@ -506,6 +511,7 @@ emulation/         Simulated COM objects, WMI, ScriptControl, Word and Excel obj
 payload/           PowerShell, UTF-7, certutil decoding, concatenation folding, binary identification
 indicators/        IOC extraction
 report/            JSON schema and text renderer
+export/            STIX 2.1 and MISP output
 internal/cfbtest   Builders for synthetic OLE files and BIFF8 macro workbooks used by tests
 ```
 

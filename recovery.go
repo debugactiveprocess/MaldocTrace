@@ -386,6 +386,7 @@ func finalizeReport(r *report.Report) {
 	}
 	r.Stats.IOCCount = len(r.IOCs)
 	computeVerdict(r)
+	r.Chain = buildChain(r)
 }
 
 // addDeobfuscatedPowerShell adds the statically deobfuscated form of a
