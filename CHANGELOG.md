@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+Windows shortcuts and PDF documents are analysed, the execution chain puts every layer of a dropper in one tree, and the analysis exports to STIX 2.1 and MISP. The VBE/VBS loaders that still ended `unknown` are followed to their commands, persistence and downloads. Tested on the 2026 corpus (1,022 files), 755 recent MalwareBazaar samples, the 2026-11-24 batch (82), 60 recent shortcuts and 97 recent PDFs: 123 verdicts go up and none go down.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_0.9.0_windows_amd64.zip`, `maldocTrace_0.9.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_0.9.0_linux_amd64.tar.gz`, `maldocTrace_0.9.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_0.9.0_darwin_amd64.tar.gz`, `maldocTrace_0.9.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`): the wheels contain these same binaries.
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **Windows shortcuts** (#34): `.lnk` files are parsed (MS-SHLLINK header, target ID list, LinkInfo, string data, extra data blocks) on their own and inside archives, ISO images and OneNote sections. The command a shortcut runs is analysed like an emulated command (PowerShell deobfuscation, `-EncodedCommand`, indicators) and becomes a layer of the execution chain. New findings: `lnk_command`, `lnk_padded_arguments`, `lnk_icon_spoofing`, `lnk_long_arguments`, `lnk_double_extension`, `lnk_remote_target`, `lnk_target_mismatch`, `lnk_overlay` and `lnk_minimized`; the `shortcut` section of the report (schema 1.9.0) carries the paths, arguments, icon, machine ID, droid MAC, volume and target timestamps. Bytes appended after the link are analysed as a child. Tested on 60 recent MalwareBazaar shortcuts: all 60 are malicious, with their commands recovered (`mshta`, `conhost --headless`, `winrm.cmd` with WebDAV, `-EncodedCommand`, `findstr` reading the `.lnk` back).
@@ -412,7 +428,8 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.9.0
 [0.8.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.8.0
 [0.7.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.7.0
 [0.6.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.6.0
