@@ -57,6 +57,17 @@ func builtinLen(rt *Interp, args []Value, _ lexer.Pos) Value {
 	return VInt(rt.runeLen(argStr(args, 0)))
 }
 
+// builtinLenB is LenB. For a Byte array (an HTTP ResponseBody, a stream's
+// Read) it is the number of bytes. Strings keep the character count Len
+// gives: the string builtins work on characters, not UTF-16 bytes, so
+// loops bounded by LenB stay consistent with MidB/AscB.
+func builtinLenB(rt *Interp, args []Value, pos lexer.Pos) Value {
+	if len(args) > 0 && args[0].Kind == KindArray {
+		return VInt(int64(len(args[0].Arr)))
+	}
+	return builtinLen(rt, args, pos)
+}
+
 // Decoding loops call Mid, Len and InStr once per character of the same large
 // string. Converting it to []rune on every call made them quadratic in time and
 // in garbage, so character positions are computed in place, with an O(1) path

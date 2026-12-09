@@ -187,6 +187,15 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 				r.IOCs = append(r.IOCs, report.IOC{Type: f.Type, Value: f.Value, Discovery: "observed", Occurrences: []report.Occurrence{{Module: e.Module, Proc: e.Proc, Line: e.Line, Evidence: f.Evidence, FromEvent: true}}})
 			}
 		}
+		if e.Extra != nil && e.Extra["simulated_download"] == "true" {
+			// The file the code downloads and writes: the write is real
+			// behaviour, but its content was never fetched.
+			r.Artifacts = append(r.Artifacts, report.Artifact{
+				Path: firstOf(e.Resolved...), Discovery: "observed", Module: e.Module, Proc: e.Proc,
+				FileType: report.FileTypeDownload,
+				Facts:    []string{"downloaded from " + e.Extra["source_url"] + "; content not fetched (no network access)"},
+			})
+		}
 		if e.Extra != nil && e.Extra["content_sha256"] != "" {
 			content, _ := hex.DecodeString(e.Extra["content_hex"])
 			r.Artifacts = append(r.Artifacts, report.Artifact{

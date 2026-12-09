@@ -5,7 +5,7 @@ package report
 import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
-const SchemaVersion = "1.8.0"
+const SchemaVersion = "1.9.0"
 
 // MethodVBEWrite prefixes the Method of decoded strings that are VBA source
 // written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,
@@ -75,9 +75,14 @@ type Report struct {
 	// reached from it (embedded and archived files, files written by the
 	// code, decoded payloads, launched commands), as one tree. It is set on
 	// the top-level report only; child reports are part of it.
-	Chain      *Layer `json:"chain,omitempty"`
-	DurationMs int64  `json:"duration_ms"`
-	Stats      Stats  `json:"stats"`
+	Chain *Layer `json:"chain,omitempty"`
+	// Shortcut is the content of a Windows shortcut (.lnk) input.
+	Shortcut *Shortcut `json:"shortcut,omitempty"`
+	// PDF describes a PDF input: its objects, encryption and the actions
+	// that run on their own.
+	PDF        *PDFDocument `json:"pdf,omitempty"`
+	DurationMs int64        `json:"duration_ms"`
+	Stats      Stats        `json:"stats"`
 }
 
 // Layer is one step of the execution chain.
@@ -233,6 +238,11 @@ type Occurrence struct {
 }
 
 // Artifact is a reconstructed payload or file with its hash.
+// FileTypeDownload marks a file the code downloads and writes, whose
+// content is not available (the analysis makes no network requests); its
+// SHA256 is empty.
+const FileTypeDownload = "downloaded file (content not fetched)"
+
 type Artifact struct {
 	Name      string `json:"name,omitempty"`
 	Path      string `json:"path,omitempty"`
@@ -318,5 +328,82 @@ type Decryption struct {
 	Scheme    string `json:"scheme"`
 	Decrypted bool   `json:"decrypted"`
 	Password  string `json:"password,omitempty"`
+	Note      string `json:"note,omitempty"`
+}
+
+// Shortcut describes a Windows shell link (.lnk): what it starts and the
+// metadata of the machine that created it.
+type Shortcut struct {
+	// CommandLine is what Windows runs on a double click: Target followed
+	// by Arguments.
+	CommandLine  string `json:"command_line"`
+	Target       string `json:"target"`
+	Arguments    string `json:"arguments,omitempty"`
+	WorkingDir   string `json:"working_dir,omitempty"`
+	RelativePath string `json:"relative_path,omitempty"`
+	Description  string `json:"description,omitempty"`
+	IconLocation string `json:"icon_location,omitempty"`
+	IconIndex    int32  `json:"icon_index,omitempty"`
+	ShowCommand  string `json:"show_command"`
+	// EnvTarget is the target with environment variables, as stored in the
+	// EnvironmentVariableDataBlock (Windows uses it before the other paths).
+	EnvTarget     string   `json:"env_target,omitempty"`
+	IDListPath    string   `json:"idlist_path,omitempty"`
+	IDList        []string `json:"idlist,omitempty"`
+	LocalBasePath string   `json:"local_base_path,omitempty"`
+	NetworkShare  string   `json:"network_share,omitempty"`
+	DriveType     string   `json:"drive_type,omitempty"`
+	DriveSerial   string   `json:"drive_serial,omitempty"`
+	VolumeLabel   string   `json:"volume_label,omitempty"`
+	// Target file metadata copied into the link when it was created.
+	TargetCreated  string `json:"target_created,omitempty"`
+	TargetModified string `json:"target_modified,omitempty"`
+	TargetAccessed string `json:"target_accessed,omitempty"`
+	TargetSize     uint32 `json:"target_size,omitempty"`
+	// TrackerDataBlock: NetBIOS name of the machine the link was created on,
+	// and the distributed link tracking IDs (the file droid of a
+	// time-based UUID carries a MAC address).
+	MachineID     string   `json:"machine_id,omitempty"`
+	FileDroid     string   `json:"file_droid,omitempty"`
+	VolumeDroid   string   `json:"volume_droid,omitempty"`
+	DroidMAC      string   `json:"droid_mac,omitempty"`
+	KnownFolderID string   `json:"known_folder_id,omitempty"`
+	DarwinID      string   `json:"darwin_id,omitempty"`
+	Flags         []string `json:"flags,omitempty"`
+	ExtraBlocks   []string `json:"extra_blocks,omitempty"`
+	// OverlaySize is the number of bytes appended after the shortcut.
+	OverlaySize int `json:"overlay_size,omitempty"`
+}
+
+// PDFDocument is the structure of a PDF: what was read, whether it was
+// encrypted, and the automatic actions.
+type PDFDocument struct {
+	Version       string `json:"version,omitempty"`
+	Objects       int    `json:"objects"`
+	ObjectStreams int    `json:"object_streams,omitempty"`
+	Pages         int    `json:"pages"`
+	// Encryption is set for encrypted files: the security handler, and
+	// whether the empty user password opened it.
+	Encryption *PDFEncryption `json:"encryption,omitempty"`
+	// Markers counts active-content names (/JavaScript, /OpenAction...).
+	Markers map[string]int `json:"markers,omitempty"`
+	// Triggers are the actions that run without a click, as
+	// "trigger: action type".
+	Triggers      []string          `json:"triggers,omitempty"`
+	Scripts       int               `json:"scripts"`
+	Launches      int               `json:"launches,omitempty"`
+	Links         int               `json:"links,omitempty"`
+	EmbeddedFiles int               `json:"embedded_files,omitempty"`
+	Info          map[string]string `json:"info,omitempty"`
+}
+
+// PDFEncryption is the security handler of an encrypted PDF.
+type PDFEncryption struct {
+	Filter    string `json:"filter"`
+	Version   int    `json:"v"`
+	Revision  int    `json:"r"`
+	KeyBits   int    `json:"key_bits,omitempty"`
+	Method    string `json:"method,omitempty"`
+	Decrypted bool   `json:"decrypted"`
 	Note      string `json:"note,omitempty"`
 }

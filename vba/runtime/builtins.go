@@ -41,6 +41,9 @@ func (rt *Interp) evalCall(c *ast.Call) Value {
 		if rt.isExecute(name) {
 			return rt.execute(name, c, args)
 		}
+		if rt.isEval(name) && rt.lookupProc(name) == nil {
+			return rt.evalString(c, args)
+		}
 		if inst := rt.curInstance(); inst != nil {
 			// A procedure of the running instance called without "Me.".
 			if p := inst.cls.callable(name); p != nil {

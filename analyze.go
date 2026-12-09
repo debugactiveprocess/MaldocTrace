@@ -13,6 +13,8 @@ import (
 
 	"github.com/debugactiveprocess/MaldocTrace/emulation"
 	"github.com/debugactiveprocess/MaldocTrace/extractor"
+	"github.com/debugactiveprocess/MaldocTrace/lnk"
+	"github.com/debugactiveprocess/MaldocTrace/pdf"
 	"github.com/debugactiveprocess/MaldocTrace/report"
 	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
 )
@@ -78,6 +80,24 @@ func AnalyzeFromBytes(parent context.Context, data []byte, path string, opts Opt
 		Macros:        "absent",
 	}
 	start := time.Now()
+
+	// File hashes above cover the bytes as given; the analysis reads
+	// UTF-16 scripts as UTF-8 text.
+	if text, ok := utf16Text(data); ok {
+		data = text
+		r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "info", Stage: "extract", Message: "UTF-16 text input decoded to UTF-8 for analysis"})
+	}
+
+	if lnk.IsLNK(data) {
+		runStage(r, "shortcut", func() { analyzeShortcut(ctx, r, data, opts) })
+		return finishReport(ctx, r, start)
+	}
+	// A PDF, unless it is also a document Office opens (a PDF/MHT
+	// polyglot, "MalDoc in PDF", keeps the document analysis).
+	if f := extractor.Detect(data); pdf.IsPDF(data) && extractor.DetectContainer(data) == "" && (f == extractor.FormatUnknown || f == extractor.FormatVBA) {
+		runStage(r, "pdf", func() { analyzePDF(ctx, r, data, opts) })
+		return finishReport(ctx, r, start)
+	}
 
 	if kind := extractor.DetectContainer(data); kind != "" {
 		r.Format = kind

@@ -58,6 +58,9 @@ type Host struct {
 	script    ScriptContext
 	readable  map[string]string
 	selfReads map[string]int
+	// Files and folders created during the run (see vfs.go).
+	vfiles map[string]bool
+	vdirs  map[string]bool
 	// eventLimitNoted is set once MaxEvents is reached.
 	eventLimitNoted bool
 }
@@ -154,6 +157,8 @@ func (h *Host) CreateObject(progID string) runtime.Value {
 		return runtime.VObject(&wshShell{h: h})
 	case "shell.application":
 		return runtime.VObject(&shellApplication{h: h})
+	case "wbemscripting.swbemlocator":
+		return runtime.VObject(&wmiLocator{h: h})
 	case "scripting.filesystemobject":
 		return runtime.VObject(&fso{h: h})
 	case "adodb.stream":

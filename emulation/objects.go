@@ -36,6 +36,10 @@ func (o *wshShell) Call(name string, args []runtime.Value) runtime.Value {
 	case "exec":
 		o.h.recStr("wscript_shell_exec", argString(args, 0), nil)
 		return runtime.VObject(&execProcess{h: o.h})
+	case "specialfolders":
+		name := argString(args, 0)
+		o.h.recStr("special_folder", name, nil)
+		return runtime.VString(specialFolder(name))
 	case "expandenvironmentstrings":
 		s := argString(args, 0)
 		o.h.recStr("expand_environment", s, nil)
@@ -117,10 +121,10 @@ func (o *fso) Call(name string, args []runtime.Value) runtime.Value {
 	switch strings.ToLower(name) {
 	case "fileexists":
 		o.h.recStr("file_exists", argString(args, 0), nil)
-		return runtime.VBool(false)
+		return runtime.VBool(o.h.fileExists(argString(args, 0)))
 	case "folderexists":
 		o.h.recStr("folder_exists", argString(args, 0), nil)
-		return runtime.VBool(false)
+		return runtime.VBool(o.h.folderExists(argString(args, 0)))
 	case "getfile", "getfolder":
 		o.h.recStr("get_file", argString(args, 0), nil)
 		return runtime.VObject(&folderObject{h: o.h, path: argString(args, 0)})
@@ -134,15 +138,21 @@ func (o *fso) Call(name string, args []runtime.Value) runtime.Value {
 				ts.text, _ = o.h.fileText(ts.path)
 			}
 		}
+		if !ts.reader {
+			o.h.markFile(ts.path, true)
+		}
 		return runtime.VObject(ts)
 	case "copyfile":
 		o.h.rec("file_copy", args, nil)
+		o.h.copyFile(argString(args, 0), argString(args, 1), false)
 		return runtime.VEmpty
 	case "movefile":
 		o.h.rec("file_move", args, nil)
+		o.h.copyFile(argString(args, 0), argString(args, 1), true)
 		return runtime.VEmpty
 	case "deletefile":
 		o.h.rec("file_delete", args, nil)
+		o.h.markFile(argString(args, 0), false)
 		return runtime.VEmpty
 	case "deletefolder":
 		o.h.rec("folder_delete", args, nil)
@@ -152,6 +162,7 @@ func (o *fso) Call(name string, args []runtime.Value) runtime.Value {
 		return runtime.VEmpty
 	case "createfolder":
 		o.h.rec("folder_create", args, nil)
+		o.h.markFolder(argString(args, 0))
 		return runtime.VEmpty
 	case "buildpath":
 		return runtime.VString(argString(args, 0) + "\\" + argString(args, 1))
@@ -195,4 +206,35 @@ func fsoPathPart(method, p string) string {
 		return ""
 	}
 	return p
+}
+
+// specialFolders maps WshShell.SpecialFolders names to the paths reported
+// for them, written with environment variables like the other simulated
+// paths.
+var specialFolders = map[string]string{
+	"desktop":           `%USERPROFILE%\Desktop`,
+	"alluserdesktop":    `%PUBLIC%\Desktop`,
+	"startup":           `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`,
+	"allusersstartup":   `%ProgramData%\Microsoft\Windows\Start Menu\Programs\Startup`,
+	"startmenu":         `%APPDATA%\Microsoft\Windows\Start Menu`,
+	"allusersstartmenu": `%ProgramData%\Microsoft\Windows\Start Menu`,
+	"programs":          `%APPDATA%\Microsoft\Windows\Start Menu\Programs`,
+	"allusersprograms":  `%ProgramData%\Microsoft\Windows\Start Menu\Programs`,
+	"mydocuments":       `%USERPROFILE%\Documents`,
+	"appdata":           `%APPDATA%`,
+	"localappdata":      `%LOCALAPPDATA%`,
+	"templates":         `%APPDATA%\Microsoft\Windows\Templates`,
+	"favorites":         `%USERPROFILE%\Favorites`,
+	"fonts":             `%WINDIR%\Fonts`,
+	"recent":            `%APPDATA%\Microsoft\Windows\Recent`,
+	"sendto":            `%APPDATA%\Microsoft\Windows\SendTo`,
+	"nethood":           `%APPDATA%\Microsoft\Windows\Network Shortcuts`,
+	"printhood":         `%APPDATA%\Microsoft\Windows\Printer Shortcuts`,
+}
+
+func specialFolder(name string) string {
+	if p, ok := specialFolders[strings.ToLower(strings.TrimSpace(name))]; ok {
+		return p
+	}
+	return ""
 }

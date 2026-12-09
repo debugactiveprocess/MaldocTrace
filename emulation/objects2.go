@@ -348,9 +348,14 @@ func (o *adodbStream) Call(name string, args []runtime.Value) runtime.Value {
 		return runtime.VEmpty
 	case "savetofile":
 		p := argString(args, 0)
-		o.h.recStr("file_write", p, map[string]string{
-			"content_sha256": o.buf.sha256(), "content_hex": o.buf.hex(),
-		})
+		extra := map[string]string{"content_sha256": o.buf.sha256(), "content_hex": o.buf.hex()}
+		if url, ok := simulatedSource(o.buf.b); ok {
+			// The bytes are the placeholder for a download: no content to
+			// hash or scan, only where it came from.
+			extra = map[string]string{"simulated_download": "true", "source_url": url}
+		}
+		o.h.recStr("file_write", p, extra)
+		o.h.markFile(p, true)
 		return runtime.VEmpty
 	case "loadfromfile":
 		o.h.recStr("file_read", argString(args, 0), nil)
@@ -422,6 +427,10 @@ func (h *Host) closeTextFile(path, content string) {
 		h.closedText = map[string]string{}
 	}
 	h.closedText[strings.ToLower(path)] = content
+	if url, ok := simulatedSource([]byte(content)); ok {
+		h.recStr("file_close", path, map[string]string{"simulated_download": "true", "source_url": url})
+		return
+	}
 	sum := sha256.Sum256([]byte(content))
 	h.recStr("file_close", path, map[string]string{
 		"content_sha256": hex.EncodeToString(sum[:]), "content_hex": hex.EncodeToString([]byte(content)),

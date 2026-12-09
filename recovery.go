@@ -66,7 +66,7 @@ func recoverCommands(r *report.Report) {
 			r.IOCs = append(r.IOCs, report.IOC{Type: "sha256", Value: hash, Discovery: "virtual_file", Occurrences: []report.Occurrence{{EvidenceID: eventID, Discovery: "virtual_file"}}})
 		}
 		switch e.Type {
-		case "shell", "wscript_shell_run", "wscript_shell_exec", "shell_execute", "wmi_process_create", "unresolved_call":
+		case "shell", "wscript_shell_run", "wscript_shell_exec", "shell_execute", "wmi_process_create", "unresolved_call", "lnk_launch", "pdf_launch":
 		default:
 			continue
 		}
@@ -74,7 +74,10 @@ func recoverCommands(r *report.Report) {
 		if len(e.Resolved) > 0 {
 			cmd = e.Resolved[0]
 		}
-		if len(e.Arguments) > 0 {
+		// ExecMethod_("Create", params) carries the command line in the
+		// parameters object, which the host resolved; the call's own first
+		// argument is the method name.
+		if len(e.Arguments) > 0 && !strings.EqualFold(e.Method, "ExecMethod_") {
 			cmd = e.Arguments[0].Value
 		}
 		if e.Type == "unresolved_call" && !strings.EqualFold(e.Method, "Create") && !strings.EqualFold(e.Method, "Run") && !strings.EqualFold(e.Method, "Exec") && !strings.EqualFold(e.Method, "ShellExecute") {
@@ -86,10 +89,18 @@ func recoverCommands(r *report.Report) {
 				resolution = "partial"
 			}
 		}
-		execution := "simulated"
+		execution, discovery := "simulated", "emulated_call"
 		if e.Type == "unresolved_call" {
 			resolution = "unresolved_receiver"
 			execution = "unresolved"
+		}
+		if e.Type == "lnk_launch" {
+			// Read from the shortcut, not emulated: Windows runs it when
+			// the shortcut is opened.
+			execution, discovery = "runs when the shortcut is opened", "shortcut"
+		}
+		if e.Type == "pdf_launch" {
+			execution, discovery = "runs when the PDF action triggers ("+e.Extra["trigger"]+"); the viewer asks the user first", "pdf_action"
 		}
 		argv, parseErr := payload.SplitCommand(cmd)
 		if e.Type == "shell_execute" && len(e.Arguments) > 1 {
@@ -107,7 +118,7 @@ func recoverCommands(r *report.Report) {
 			kind = "PowerShell"
 		}
 		id := fmt.Sprintf("command-%d", len(r.Commands)+1)
-		r.Commands = append(r.Commands, report.Command{ID: id, Kind: kind, CommandLine: cmd, Receiver: e.Receiver, Method: e.Method, Arguments: e.Arguments, Source: src, CallChain: e.CallChain, Discovery: "emulated_call", Execution: execution, Resolution: resolution, EvidenceIDs: []string{eventID}})
+		r.Commands = append(r.Commands, report.Command{ID: id, Kind: kind, CommandLine: cmd, Receiver: e.Receiver, Method: e.Method, Arguments: e.Arguments, Source: src, CallChain: e.CallChain, Discovery: discovery, Execution: execution, Resolution: resolution, EvidenceIDs: []string{eventID}})
 		if resolution != "resolved" {
 			r.Diagnostics = append(r.Diagnostics, report.Diagnostic{Severity: "warning", Stage: "commands", Message: "incomplete command resolution", EvidenceIDs: []string{id}})
 		}

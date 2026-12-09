@@ -32,7 +32,7 @@ var attackFindings = map[string]bool{
 // lureFindings are phishing lures (no code, but a click or scan away from
 // a malicious page) and content hidden from analysis (an encrypted OneNote
 // section): suspicious on their own.
-var lureFindings = map[string]bool{"qr_code_lure": true, "shape_hyperlink": true, "onenote_encrypted_data": true}
+var lureFindings = map[string]bool{"qr_code_lure": true, "shape_hyperlink": true, "onenote_encrypted_data": true, "pdf_link_lure": true, "pdf_payload_link": true}
 
 var severityPoints = map[string]int{"high": 40, "medium": 15, "low": 3}
 
@@ -166,10 +166,22 @@ func computeVerdict(r *report.Report) {
 	case incomplete:
 		r.Verdict = "unknown"
 		r.VerdictReasons = append(r.VerdictReasons, "analysis incomplete (status "+r.Status+", macros "+r.Macros+"): absence of findings is not evidence of absence")
+	case r.PDF != nil:
+		// A PDF is judged by what runs (scripts, actions, attachments). Its
+		// visible content (a scam text, a picture with a button, a link to
+		// a phishing page) is not, so no active content does not make it
+		// clean.
+		r.Verdict = "unknown"
+		r.VerdictReasons = append(r.VerdictReasons, "no active content in the PDF (scripts, launch actions, attachments, automatic actions); its visible content and links are not judged")
 	default:
 		r.Verdict = "clean"
 	}
 	for _, c := range r.Children {
+		if c.Report != nil && c.Report.PDF != nil && c.Report.Verdict == "unknown" && c.Report.Status == "complete" {
+			// A fully read PDF with no active content: unknown only
+			// because its visible content is not judged.
+			continue
+		}
 		if c.Report != nil && worse(c.Report.Verdict, r.Verdict) {
 			r.Verdict = c.Report.Verdict
 		}
