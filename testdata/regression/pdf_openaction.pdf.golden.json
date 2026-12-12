@@ -1,0 +1,16 @@
+{
+  "verdict": "unknown",
+  "risk_score": 15,
+  "status": "complete",
+  "format": "PDF document",
+  "macros": "absent",
+  "static_findings": [
+    "pdf_auto_action"
+  ],
+  "commands": [],
+  "decoded_payloads": 0,
+  "indicators": [
+    "domain example.org",
+    "url http://example.org/landing"
+  ]
+}

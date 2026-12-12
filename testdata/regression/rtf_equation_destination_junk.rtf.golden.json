@@ -1,0 +1,14 @@
+{
+  "verdict": "suspicious",
+  "risk_score": 55,
+  "status": "complete",
+  "format": "rtf",
+  "macros": "absent",
+  "static_findings": [
+    "embedded_ole",
+    "ole_autoupdate"
+  ],
+  "commands": [],
+  "decoded_payloads": 0,
+  "indicators": []
+}
