@@ -1,0 +1,20 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "complete",
+  "format": "vba",
+  "macros": "present",
+  "static_findings": [],
+  "commands": [
+    "powershell -NoP -W Hidden -EncodedCommand SQBFAFgA"
+  ],
+  "decoded_payloads": 1,
+  "indicators": [
+    "command Set sh = CreateObject(\"WScript.Shell\")",
+    "command WScript.Shell",
+    "command powershell -NoP -W Hidden -EncodedCommand SQBFAFgA",
+    "command sh.Run \"powershell -NoP -W Hidden -EncodedCommand SQBFAFgA\", 0, False",
+    "domain example.org",
+    "url http://example.org/loader.txt"
+  ]
+}
