@@ -8,7 +8,7 @@ import (
 )
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
-const SchemaVersion = "1.10.0"
+const SchemaVersion = "1.11.0"
 
 // MethodVBEWrite prefixes the Method of decoded strings that are VBA source
 // written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,

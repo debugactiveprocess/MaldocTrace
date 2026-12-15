@@ -78,7 +78,7 @@ See [real examples](https://github.com/debugactiveprocess/MaldocTrace/blob/main/
 | Option | What it does |
 |---|---|
 | `--format text` | Readable report (default). |
-| `--format json` / `jsonl` | The full report (schema `1.10.0`): every indicator, payload and diagnostic. `jsonl` gives one line per file for `--recursive`. The fields are described in the [JSON reference](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/json-report.md). |
+| `--format json` / `jsonl` | The full report (schema `1.11.0`): every indicator, payload and diagnostic. `jsonl` gives one line per file for `--recursive`. The fields are described in the [JSON reference](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/json-report.md). |
 | `--format stix` / `misp` | A STIX 2.1 bundle or a MISP event of the analysis, for MISP, OpenCTI or TheHive. |
 | `--dump-payloads DIR` | Saves decoded payloads and dropped files with neutral extensions (`.bin`, `.txt`), so nothing runs on a double click. |
 | `--password PW` | A password to try on encrypted documents and archives (repeatable). |
@@ -86,9 +86,15 @@ See [real examples](https://github.com/debugactiveprocess/MaldocTrace/blob/main/
 | `--timeout`, `--max-steps` | Time limit per file (default 2 minutes) and emulation step limit. |
 | `--pcode`, `--input-format vba`, `--show-strings` | Analyse macros from their compiled p-code, analyse a plain VBA text file, list every rebuilt string. |
 
-Other commands: `maldoctrace inspect <file>` shows the container structure, `maldoctrace extract <file> --out <dir>` writes the macro source code.
+Other commands: `maldoctrace inspect <file>` shows the container structure, `maldoctrace extract <file> --out <dir>` writes the macro source code, `maldoctrace cluster <reports>` groups reports whose code is the same macro or script under different names and strings (by the [code similarity hash](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/features.md)), and `maldoctrace serve` answers analysis requests over HTTP.
 
 Exit codes: `0` analysis done (whatever the verdict), `1` error, `2` usage error, `3` `--fail-on` threshold met.
+
+## Integrations
+
+`maldoctrace serve` is the tool as a local HTTP service: `POST /analyze` with the file as the body (or a multipart `file` field) returns the report as JSON, text, STIX or MISP. It listens on `127.0.0.1:8080` unless told otherwise, limits the size, time and number of analyses, and asks for a bearer token when `MALDOCTRACE_TOKEN` is set. The same binary is published as a container image, `ghcr.io/debugactiveprocess/maldoctrace`, which runs `serve` by default.
+
+A [Cortex analyzer](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/cortex) (for TheHive) and an [Assemblyline service](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/assemblyline) are in [`integrations/`](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/README.md). Both are new and have been tested against the libraries of those platforms, not yet on production installations: reports of what breaks are welcome.
 
 ## Web version
 
@@ -118,6 +124,8 @@ print(report["verdict"], report["risk_score"])
 - [Feature reference](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/features.md): every format, technique and payload type supported.
 - [Examples](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/examples.md): full reports on real samples.
 - [JSON report](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/json-report.md): the fields of `--format json`.
+- [Coverage](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/coverage.md): every technique handled, the release that added it and the tests that cover it.
+- [Benchmark](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/benchmark.md): MaldocTrace next to olevba and XLMMacroDeobfuscator on public samples, with the scripts to repeat it.
 - [Development](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/development.md): building, project layout, tests, fuzzing and releases.
 - [Changelog](https://github.com/debugactiveprocess/MaldocTrace/blob/main/CHANGELOG.md).
 

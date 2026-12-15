@@ -19,6 +19,8 @@
 | `events` | Every simulated operation, with raw and resolved arguments. |
 | `decoded_strings` | Statically reconstructed strings, with location and reconstruction method. |
 | `artifacts` | Files written by the macro, with their hashes. A file the code downloads and saves has no content (the analysis makes no network request): its `file_type` is `downloaded file (content not fetched)`, its `sha256` is empty and a fact names the URL. |
+| `code_similarity` | The similarity hash of the input's own code (VBA modules and Excel 4.0 macro sheets together, or the script): `algorithm` (`mdt-code-1`), `hash` (equal for the same code under other names, strings and procedure order), `simhash` (64 bits, close for code that differs a little), `tokens`, `blocks` and `languages`. Each entry of `modules` and each script in `decoded_payloads` has its own `code_similarity`. Absent when there is too little code to compare (under 16 tokens). Since schema 1.11.0. |
+| `malware_configs` | The configuration of each recognised final stage: `family`, `confidence` (`high`, `medium`, `low`), `extractor`, `evidence_id` (the decoded payload) or `artifact` (the written file) it was read from, `endpoints` (`role`, `protocol`, `host`, `port`, `url`), `user_agent`, `keys`, `mutex`, `campaign_id`, `install_path`, `persistence`, `settings` and `notes`. The addresses are also in `indicators`, with discovery `malware_config`. Since schema 1.11.0. |
 | `diagnostics` | Analysis limitations, unsupported features and recovered internal errors. |
 
 The text report omits indicators and diagnostics for readability. The JSON report always contains everything.

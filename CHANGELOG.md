@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Configuration extraction** for recovered final stages (`malware_configs` in the JSON report, schema 1.11.0, and a `Malware configuration` section in the text report), with the family, a confidence level and the extractor: the GuLoader PowerShell stage (payload file, script offset, persistence), Cobalt Strike beacons (settings table in clear or XORed with `0x2E`/`0x69`), Metasploit and Cobalt Strike stagers, and PowerShell shellcode runners. Addresses in a configuration become indicators. New package `malconf` with the extractor interface.
+- **Code similarity hash** (`code_similarity` on the report, on each module and on each recovered script): a hash of the code after normalisation (literals, identifier names, junk code and procedure order removed) and a 64-bit simhash for near matches, for VBA, VBScript, JScript, PowerShell and Excel 4.0 formulas. New package `similarity`.
+- `maldoctrace cluster`: groups the reports of a batch whose code has the same or a near similarity hash.
+- `maldoctrace serve`: the analysis as a local HTTP service (`POST /analyze`, `GET /health`), with size, time and concurrency limits, loopback by default and an optional bearer token.
+- A container image, `ghcr.io/debugactiveprocess/maldoctrace`, built for each release (amd64 and arm64).
+- `integrations/`: a Cortex analyzer with TheHive report templates, and an Assemblyline service.
+- [`docs/coverage.md`](docs/coverage.md): every technique handled, the release that added it and the tests that cover it, generated from a catalogue the test suite checks.
+- [`docs/benchmark.md`](docs/benchmark.md) and `benchmark/`: a comparison with olevba and XLMMacroDeobfuscator on 138 MalwareBazaar documents, with the script, the sample hashes and the limits of the comparison.
+
 ## [1.0.1] - 2026-12-09
 
 Shortcut droppers that write their next stage with `echo` and decode it with `certutil` now show that stage, and the web version shows the shellcode profile of decoded payloads. No verdict changes on the regression corpora (1,841 files); five recent shortcuts gain their hidden batch script, its download commands and indicators, or the cabinet file they drop.
