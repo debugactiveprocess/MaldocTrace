@@ -8,9 +8,11 @@
     "pdf_auto_action"
   ],
   "commands": [],
-  "decoded_payloads": 0,
+  "decoded_payloads": [],
+  "artifacts": [],
   "indicators": [
     "domain example.org",
     "url http://example.org/landing"
-  ]
+  ],
+  "children": []
 }

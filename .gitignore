@@ -12,6 +12,8 @@ dumps/
 *.docm
 *.xls
 *.xlsm
+# The regression corpus is synthetic: its inputs are committed whatever their type.
+!/testdata/regression/*
 
 # Go fuzzing cache (the corpus under testdata/fuzz is kept on purpose)
 /fuzz/

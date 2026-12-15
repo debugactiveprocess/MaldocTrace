@@ -5,7 +5,9 @@ test is `TestRegressionCorpus` in `regression_corpus_test.go` (`#40`).
 
 A golden file pins what the analyzer reports for that input: verdict, risk
 score, status, format, macro state, static finding kinds, command lines, the
-number of decoded payloads, and the indicator list (`type value`, sorted).
+decoded payloads with their content, the files written or embedded (path, type
+and SHA-256), the indicator list (`type value`, sorted), and the same fields
+for every file found inside (`children`).
 
 Real samples never go in here — every input is hand-written or neutralised.
 
@@ -21,6 +23,14 @@ Real samples never go in here — every input is hand-written or neutralised.
 
 3. Read the new `.golden.json` and check that it is the result you expect.
    A wrong golden file freezes a wrong behaviour.
+
+The input has to exercise the technique it is named after: check that the
+golden file shows the finding, command or payload that technique produces. A
+useful test is to break the matching code in the engine and see the corpus
+fail.
+
+The root `.gitignore` excludes Office documents and `.bin` files so samples are
+never committed by accident; this directory is the exception.
 
 ## When a golden file changes
 

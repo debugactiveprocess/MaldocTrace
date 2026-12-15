@@ -1,14 +1,17 @@
 {
-  "verdict": "suspicious",
-  "risk_score": 55,
+  "verdict": "malicious",
+  "risk_score": 100,
   "status": "complete",
   "format": "rtf",
   "macros": "absent",
   "static_findings": [
     "embedded_ole",
+    "equation_editor_exploit",
     "ole_autoupdate"
   ],
   "commands": [],
-  "decoded_payloads": 0,
-  "indicators": []
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [],
+  "children": []
 }

@@ -1,0 +1,28 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "partial",
+  "format": "vba",
+  "macros": "present",
+  "static_findings": [
+    "vba_code_executed",
+    "vba_code_modification"
+  ],
+  "commands": [
+    "cmd.exe /c echo stage2"
+  ],
+  "decoded_payloads": [],
+  "artifacts": [
+    {
+      "path": "ActiveDocument/Module1 (decoded)",
+      "file_type": "VBA source (code module)",
+      "sha256": "1ec271c88cc01238af89e14ddd46ae5e0c5abcef4967bd7bc7c0a2e5ac17828d"
+    }
+  ],
+  "indicators": [
+    "command CreateObject(\"WScript.Shell\").Run \"cmd.exe /c echo stage2\", 0",
+    "command WScript.Shell",
+    "command cmd.exe /c echo stage2"
+  ],
+  "children": []
+}

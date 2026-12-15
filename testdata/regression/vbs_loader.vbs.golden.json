@@ -8,7 +8,13 @@
   "commands": [
     "powershell -NoP -W Hidden -EncodedCommand SQBFAFgA"
   ],
-  "decoded_payloads": 1,
+  "decoded_payloads": [
+    {
+      "kind": "PowerShell EncodedCommand",
+      "content": "IEX"
+    }
+  ],
+  "artifacts": [],
   "indicators": [
     "command Set sh = CreateObject(\"WScript.Shell\")",
     "command WScript.Shell",
@@ -16,5 +22,6 @@
     "command sh.Run \"powershell -NoP -W Hidden -EncodedCommand SQBFAFgA\", 0, False",
     "domain example.org",
     "url http://example.org/loader.txt"
-  ]
+  ],
+  "children": []
 }

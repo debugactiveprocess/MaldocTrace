@@ -1,4 +1,4 @@
-' Synthetic self-modifying script: writes a second stage, then runs it.
+' Synthetic dropper: writes a second stage next to itself, then runs it.
 Dim fso, f, stage
 Set fso = CreateObject("Scripting.FileSystemObject")
 stage = "MsgBox 1"
