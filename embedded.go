@@ -78,7 +78,8 @@ func processChildren(ctx context.Context, r *report.Report, files []childFile, o
 					scanEvidenceOpts(r, deob, "decoded", id, src, true)
 					text = deob
 				}
-			case "VBScript script", "VBScript/JScript script":
+			case "VBScript script", "VBScript/JScript script", "JScript script",
+				"HTML application (HTA) script", "Windows Script File (WSF) script", "HTML with script":
 				emulateScript(ctx, r, f, kind, text, opts)
 			}
 			recoverScriptCommands(r, text, id, src)

@@ -44,6 +44,9 @@ type Options struct {
 	// afterExtract lets tests alter the extraction result (e.g. wipe module
 	// sources to simulate VBA stomping) before the analysis stages.
 	afterExtract func(*extractor.Result)
+	// jscript is the script code the emulation runs with the JScript
+	// interpreter (and, for mixed files, the VBScript beside it).
+	jscript *scriptRun
 }
 
 func (o *Options) fill() {
@@ -172,10 +175,28 @@ func AnalyzeFromBytes(parent context.Context, data []byte, path string, opts Opt
 			r.Modules = append(r.Modules, report.Module{Name: s.Name, Type: "xlm macrosheet (" + s.Visibility + ")", SourceFile: s.Source, CodeLen: len(s.Cells)})
 		}
 	}
+	// A text file that is JScript, or carries JScript blocks (an HTML
+	// application, a Windows Script File), or is Script Encoder text: its
+	// code runs with the script engines instead of as one VBA module.
+	var script *scriptRun
+	if res.Format == extractor.FormatVBA && len(res.Modules) == 1 {
+		if script = detectScriptRun(name, string(res.Modules[0].CodeRaw)); script != nil && script.format != "" {
+			r.Format = script.format
+		}
+	}
 	runStage(r, "static", func() { staticAnalysis(res, r) })
 	runStage(r, "pcode", func() { rebuildFromPCode(res, r, opts) })
 	runStage(r, "embedded", func() { processChildren(ctx, r, embeddedFiles(res), opts) })
-	if res.HasModules() || res.HasXLM() {
+	if script != nil {
+		runStage(r, "static", func() { reportScriptDecoding(r, script) })
+		runStage(r, "emulation", func() {
+			o := opts
+			if script.hasJScript() {
+				o = scriptOptions(o)
+			}
+			emulateScriptRun(ctx, r, script, name, string(res.Modules[0].CodeRaw), o)
+		})
+	} else if res.HasModules() || res.HasXLM() {
 		runStage(r, "emulation", func() { runEmulation(ctx, res, r, opts) })
 	}
 	if res.Format == extractor.FormatVBA && len(res.Modules) == 1 {
