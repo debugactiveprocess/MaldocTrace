@@ -3,7 +3,7 @@
 <!-- Generated from testdata/coverage/techniques.json by TestCoveragePage. Do not edit: change the catalogue and run
      go test -run TestCoveragePage -coverage-page . -->
 
-The 134 techniques MaldocTrace handles, the release that added each one and the tests that cover it. The page is generated from a catalogue that the test suite checks: a test that no longer exists, a release that is not in the changelog or a page that differs from the catalogue fails the build. 6 techniques have no test yet and say so; that number may only go down.
+The 141 techniques MaldocTrace handles, the release that added each one and the tests that cover it. The page is generated from a catalogue that the test suite checks: a test that no longer exists, a release that is not in the changelog or a page that differs from the catalogue fails the build. 6 techniques have no test yet and say so; that number may only go down.
 
 A test listed here exercises the technique; it does not prove every variant of it. Some tests need the private sample set and are skipped without it.
 
@@ -38,6 +38,8 @@ What can be opened, and what is looked for inside it.
 | Windows shortcuts (.lnk) parsed per MS-SHLLINK: header, target ID list, LinkInfo, string data, extra data blocks; truncated files give a partial result | 0.9.0 | `lnk: TestSpecSample`<br>`lnk: TestTruncatedInputs`<br>`.: TestShortcutTruncated` |
 | PDF objects read without trusting the cross-reference table: object streams, FlateDecode, ASCIIHex, ASCII85, LZW and RunLength filters, PNG predictors | 0.9.0 | `pdf: TestFilters`<br>`pdf: TestObjectStreamAction`<br>`pdf: TestBrokenInputs` |
 | PDF encrypted with the standard security handler opened when the user password is empty (RC4, AES-128, AES-256) | 0.9.0 | `pdf: TestEncryption`<br>`pdf: TestEncryptionUserPassword` |
+| JScript files (.js, .jse) run by a JScript interpreter on the simulated Windows Script Host: ActiveXObject, GetObject, WScript, Enumerator, conditional compilation | 1.1.0 | `.: TestJScriptDownloadAndRun`<br>`.: TestJScriptConditionalCompilation`<br>`.: TestJScriptEnumerator`<br>`.: TestAnalyzeJScriptEntryPoint`<br>`.: TestScriptFileDetection`<br>`jscript: TestCOMMembers` |
+| HTML applications and Windows Script Files with JScript blocks, alone or mixed with VBScript on the same host | 1.1.0 | `.: TestHTAWithJScript`<br>`.: TestWSFMixedLanguages` |
 
 ## Delivery and execution
 
@@ -72,6 +74,7 @@ How a document reaches code execution.
 | PDF /URI and /SubmitForm targets as indicators, and links to an archive, executable or IP address reported as payload links | 0.9.0 | `.: TestPDFPayloadLink`<br>`pdf: TestActionsAndScripts` |
 | PDF attachments (/EmbeddedFiles, exportDataObject) extracted and analysed as children | 0.9.0 | `.: TestPDFAttachmentAnalysed`<br>`pdf: TestActionsAndScripts` |
 | PDF link covering most of a page or an image-only page reported as a phishing lure | 0.9.0 | **no test yet** |
+| Script stages across languages: a VBScript that writes and launches a JScript file, and the reverse | 1.1.0 | `.: TestVBScriptWritesAndLaunchesJScript`<br>`.: TestJScriptWritesAndLaunchesVBScript` |
 
 ## Evasion
 
@@ -104,6 +107,7 @@ Tricks that hide the code from analysis tools.
 | Shortcut tricks: arguments padded with whitespace, document or browser icon on a cmd/powershell/mshta target, .pdf.lnk double extension, minimized window | 0.9.0 | `.: TestShortcutPowerShellTricks` |
 | Shortcut with a decoy document in one target field or a malformed LinkInfo: the program the arguments belong to is found and the mismatch reported | 0.9.0 | `.: TestShortcutDecoyTarget`<br>`lnk: TestCandidatesSkipMalformed` |
 | Shortcut with very long arguments or a target on a WebDAV or SMB share | 0.9.0 | **no test yet** |
+| JScript written for another host (Node.js, a browser) that loops on an object JScript lacks is stopped and reported, not run to the time limit | 1.1.0 | `.: TestJScriptLoopOnMissingHostObject` |
 
 ## Obfuscation
 
@@ -126,6 +130,8 @@ Encodings and constructions that are undone.
 | Procedures shuffled into blocks chained by GoTo (labels and line numbers, out of nested blocks) run in execution order | 0.9.0 | `.: TestGoToFollowsLabels`<br>`.: TestGoToOutOfNestedBlocksAndLineNumbers` |
 | VBScript Eval of an expression or a function name (phase dispatch loaders) | 0.9.0 | `.: TestVBScriptEvalDispatch` |
 | PDF JavaScript literals hidden with unescape and String.fromCharCode decoded before indicators are extracted | 0.9.0 | `.: TestPDFJavaScriptExploit` |
+| Script Encoder text (.jse, .vbe, JScript.Encode and VBScript.Encode blocks) decoded before it runs | 1.1.0 | `.: TestEncodedScripts`<br>`.: TestDecodeScriptEncoder` |
+| JScript code built at run time and passed to eval or the Function constructor, reported as a decoded payload | 1.1.0 | `.: TestJScriptEvalDecodedString`<br>`.: TestJScriptFunctionConstructor`<br>`.: TestJScriptStringBuilding` |
 
 ## Payloads
 
@@ -159,6 +165,7 @@ What is recovered at the end of the chain.
 | Configuration of a GuLoader PowerShell stage: payload file, script offset, registry persistence, relaunch method | 1.1.0 | `malconf: TestGuLoaderPowerShellStage` |
 | Configuration of a Cobalt Strike beacon (settings table in clear or XORed with 0x2E or 0x69): servers, URIs, user agent, sleep, watermark, public key | 1.1.0 | `malconf: TestCobaltStrikeBeacon` |
 | Address a PowerShell shellcode runner downloads its code from, reported as a configuration and as indicators | 1.1.0 | `malconf: TestPowerShellShellcodeRunner`<br>`.: TestMalwareConfigInReport` |
+| JScript loader that tests the downloaded text before writing and running it: the command is recovered | 1.1.0 | `.: TestJScriptDownloadedTextIsNotEmpty` |
 
 ## Reports and integrations
 

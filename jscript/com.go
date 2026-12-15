@@ -262,8 +262,19 @@ func (rt *Interp) comGet(o *Object, name string) Value {
 	_, done := rt.callContext(rt.pos, nil, nil, o.com.TypeName(), text)
 	v := o.com.Get(text)
 	done()
-	return rt.fromHost(v)
+	out := rt.fromHost(v)
+	// The text of a response that was not fetched: a loader tests it
+	// (if (!text) return) before it writes or runs it, so an empty string
+	// would end the script where the real one goes on. The placeholder is
+	// a comment, so that evaluating it does nothing.
+	if strings.EqualFold(text, "responseText") && o.com.TypeName() == "XMLHTTP" && isString(out) && rt.toText(out) == "" {
+		return fromGo(notFetched)
+	}
+	return out
 }
+
+// notFetched stands for the text of an HTTP response.
+const notFetched = "/* response not fetched: the analysis makes no network requests */"
 
 func (rt *Interp) comSet(o *Object, name string, v Value) {
 	if f, ok := v.(*Object); ok && f.fn != nil {

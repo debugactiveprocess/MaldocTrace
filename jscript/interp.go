@@ -119,6 +119,7 @@ type Interp struct {
 	worked    int
 	hostBytes int
 	quits     int
+	missing   map[string]int // caught references to undefined names
 	evalBytes int
 	lastCheck int
 	heapBase  uint64

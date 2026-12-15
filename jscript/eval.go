@@ -122,8 +122,22 @@ func (rt *Interp) evalIdent(x *Ident) Value {
 			return v
 		}
 	}
+	// A script for another host (a browser, Node.js) that keeps catching
+	// the same missing name is in a loop that cannot end here.
+	if rt.tryDepth > 0 {
+		if rt.missing == nil {
+			rt.missing = map[string]int{}
+		}
+		if rt.missing[x.Name]++; rt.missing[x.Name] > maxSameMissing {
+			rt.halt("'" + x.Name + "' is not defined by JScript and the script keeps asking for it: the script targets another JavaScript host and was stopped")
+		}
+	}
 	return rt.softError("ReferenceError", "'"+x.Name+"' is undefined")
 }
+
+// maxSameMissing is how many times a caught reference to one undefined
+// name is tolerated.
+const maxSameMissing = 2000
 
 // evalBinary walks the left spine of a chain of binary operators without
 // recursion: obfuscated scripts concatenate thousands of fragments in one

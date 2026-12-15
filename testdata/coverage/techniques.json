@@ -210,6 +210,28 @@
     ]
   },
   {
+    "category": "format",
+    "technique": "JScript files (.js, .jse) run by a JScript interpreter on the simulated Windows Script Host: ActiveXObject, GetObject, WScript, Enumerator, conditional compilation",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestJScriptDownloadAndRun",
+      ".:TestJScriptConditionalCompilation",
+      ".:TestJScriptEnumerator",
+      ".:TestAnalyzeJScriptEntryPoint",
+      ".:TestScriptFileDetection",
+      "./jscript:TestCOMMembers"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "HTML applications and Windows Script Files with JScript blocks, alone or mixed with VBScript on the same host",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestHTAWithJScript",
+      ".:TestWSFMixedLanguages"
+    ]
+  },
+  {
     "category": "delivery",
     "technique": "Remote template injection: attachedTemplate relationship of OOXML documents and RTF \\*\\template",
     "since": "0.2.0",
@@ -448,6 +470,15 @@
     "tests": []
   },
   {
+    "category": "delivery",
+    "technique": "Script stages across languages: a VBScript that writes and launches a JScript file, and the reverse",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestVBScriptWritesAndLaunchesJScript",
+      ".:TestJScriptWritesAndLaunchesVBScript"
+    ]
+  },
+  {
     "category": "evasion",
     "technique": "Payload hidden in the document body and read back through ActiveDocument.Paragraphs(n).Range.Text (Word 97-2003 piece table and .docx)",
     "since": "0.1.0",
@@ -666,6 +697,14 @@
     "tests": []
   },
   {
+    "category": "evasion",
+    "technique": "JScript written for another host (Node.js, a browser) that loops on an object JScript lacks is stopped and reported, not run to the time limit",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestJScriptLoopOnMissingHostObject"
+    ]
+  },
+  {
     "category": "obfuscation",
     "technique": "Static constant folding of Chr, StrReverse, Replace and concatenation, each value with the method that rebuilt it",
     "since": "0.1.0",
@@ -796,6 +835,25 @@
     "since": "0.9.0",
     "tests": [
       ".:TestPDFJavaScriptExploit"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Script Encoder text (.jse, .vbe, JScript.Encode and VBScript.Encode blocks) decoded before it runs",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestEncodedScripts",
+      ".:TestDecodeScriptEncoder"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "JScript code built at run time and passed to eval or the Function constructor, reported as a decoded payload",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestJScriptEvalDecodedString",
+      ".:TestJScriptFunctionConstructor",
+      ".:TestJScriptStringBuilding"
     ]
   },
   {
@@ -1025,6 +1083,14 @@
     "tests": [
       "./malconf:TestPowerShellShellcodeRunner",
       ".:TestMalwareConfigInReport"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "JScript loader that tests the downloaded text before writing and running it: the command is recovered",
+    "since": "1.1.0",
+    "tests": [
+      ".:TestJScriptDownloadedTextIsNotEmpty"
     ]
   },
   {
