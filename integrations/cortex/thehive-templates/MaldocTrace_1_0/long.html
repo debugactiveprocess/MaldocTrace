@@ -1,0 +1,71 @@
+<div class="panel panel-danger" ng-if="!success">
+  <div class="panel-heading"><strong>{{(artifact.data || artifact.attachment.name) | fang}}</strong></div>
+  <div class="panel-body">{{content.errorMessage}}</div>
+</div>
+
+<div ng-if="success">
+  <div class="panel" ng-class="{'malicious': 'panel-danger', 'suspicious': 'panel-warning', 'clean': 'panel-success'}[content.verdict] || 'panel-info'">
+    <div class="panel-heading">
+      MaldocTrace {{content.tool_version}}: <strong>{{content.verdict | uppercase}}</strong> (risk {{content.risk_score}}/100), {{content.format}}, analysis {{content.status}}
+    </div>
+    <div class="panel-body">
+      <dl class="dl-horizontal">
+        <dt>SHA-256</dt><dd>{{content.file.sha256}}</dd>
+        <dt ng-if="content.code_similarity">Code similarity</dt>
+        <dd ng-if="content.code_similarity">{{content.code_similarity.hash}} (simhash {{content.code_similarity.simhash}})</dd>
+        <dt ng-if="content.attack.length">ATT&amp;CK</dt>
+        <dd ng-if="content.attack.length">{{content.attack.join(', ')}}</dd>
+      </dl>
+      <ul><li ng-repeat="r in content.verdict_reasons track by $index">{{r}}</li></ul>
+    </div>
+  </div>
+
+  <div class="panel panel-info" ng-if="content.commands.length">
+    <div class="panel-heading">Recovered commands (not executed)</div>
+    <div class="panel-body">
+      <div ng-repeat="c in content.commands track by $index">
+        <strong>{{c.kind}}</strong> <span ng-if="c.file">in {{c.file}}</span> <span ng-if="c.attack.length">[{{c.attack.join(', ')}}]</span>
+        <pre>{{c.command_line | fang}}</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel panel-info" ng-if="content.static_findings.length">
+    <div class="panel-heading">Static findings</div>
+    <div class="panel-body">
+      <table class="table table-condensed">
+        <thead><tr><th>Finding</th><th>Severity</th><th>File</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr ng-repeat="f in content.static_findings track by $index">
+            <td>{{f.kind}}</td><td>{{f.severity}}</td><td>{{f.file}}</td><td>{{f.detail | fang}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel panel-info" ng-if="content.decoded_payloads.length">
+    <div class="panel-heading">Decoded payloads</div>
+    <div class="panel-body">
+      <table class="table table-condensed">
+        <thead><tr><th>Kind</th><th>Type</th><th>Size</th><th>SHA-256</th></tr></thead>
+        <tbody>
+          <tr ng-repeat="p in content.decoded_payloads track by $index">
+            <td>{{p.kind}}</td><td>{{p.language || p.file_type}}</td><td>{{p.size}}</td><td>{{p.sha256}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel panel-info" ng-if="content.indicators.length">
+    <div class="panel-heading">Indicators</div>
+    <div class="panel-body">
+      <table class="table table-condensed">
+        <tbody>
+          <tr ng-repeat="i in content.indicators track by $index"><td>{{i.type}}</td><td>{{i.value | fang}}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

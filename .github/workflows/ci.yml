@@ -2,8 +2,10 @@ name: CI
 
 # Runs on every push to main and every pull request: formatting, vet, the
 # test suite, a short fuzzing pass over the main parsers, a check that the
-# PyPI wheels can still be built from release-style archives, and the browser
-# version (tests under WebAssembly, build size, a headless browser smoke test).
+# PyPI wheels can still be built from release-style archives, the browser
+# version (tests under WebAssembly, build size, a headless browser smoke test),
+# and the container image and integrations (image build, a request to the
+# service in the container, the report mappers of Cortex and Assemblyline).
 on:
   push:
     branches: [main]
@@ -76,6 +78,25 @@ jobs:
           venv/bin/pip install wheels/*manylinux*x86_64*.whl
           venv/bin/maldoctrace version
           venv/bin/python -c "import maldoctrace; print(maldoctrace.__version__, maldoctrace.find_binary())"
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Report mappers of the Cortex analyzer and the Assemblyline service
+        run: python3 -m unittest discover -s integrations -p "test_*.py"
+      - name: Build the image
+        run: docker build --build-arg VERSION=ci -t maldoctrace:ci .
+      - name: Analyse a file with no network
+        run: |
+          printf 'Sub AutoOpen()\n  Shell "powershell -c calc"\nEnd Sub\n' > macro.bas
+          docker run --rm --network none -v "$PWD:/data:ro" maldoctrace:ci analyze /data/macro.bas --input-format vba --format json | grep -q '"verdict"'
+      - name: Ask the service in the container
+        run: |
+          docker run -d --name mt -p 127.0.0.1:8080:8080 maldoctrace:ci
+          for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fsS --data-binary @macro.bas "http://127.0.0.1:8080/analyze?name=macro.bas" | grep -q '"verdict"'
+          docker rm -f mt
 
   wasm:
     runs-on: ubuntu-latest

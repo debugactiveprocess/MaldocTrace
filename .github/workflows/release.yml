@@ -5,7 +5,9 @@ name: Release
 # SHA-256 checksums, build provenance attestations and the matching
 # CHANGELOG.md section as release notes. The same binaries are then wrapped
 # in platform wheels and published to PyPI as the `maldoctrace` package
-# (trusted publishing from the `pypi` environment; no token is stored).
+# (trusted publishing from the `pypi` environment; no token is stored), and
+# the container image is pushed to ghcr.io/<owner>/maldoctrace for amd64 and
+# arm64, tagged with the version and `latest`.
 on:
   push:
     tags:
@@ -119,6 +121,29 @@ jobs:
             --title "MaldocTrace $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag
+
+  container:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and push the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/maldoctrace"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          # The build stage cross-compiles, so no emulation is needed.
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="$VERSION" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" --push .
 
   pypi:
     needs: release

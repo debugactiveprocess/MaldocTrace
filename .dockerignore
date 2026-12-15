@@ -1,0 +1,17 @@
+# Never send samples or scratch space to the build context.
+samples/
+_work/
+dump/
+dumps/
+.git/
+.github/
+.claude/
+web/
+docs/
+python/
+debian/
+integrations/
+testdata/
+*.exe
+*.zip
+maldocTrace
