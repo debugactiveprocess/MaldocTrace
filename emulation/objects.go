@@ -59,6 +59,9 @@ func (o *wshShell) Call(name string, args []runtime.Value) runtime.Value {
 	case "sendkeys":
 		o.h.recStr("wscript_sendkeys", argString(args, 0), nil)
 		return runtime.VEmpty
+	case "environment":
+		// shell.Environment("PROCESS")
+		return runtime.VObject(&wshEnvironment{h: o.h})
 	}
 	return runtime.VUnknown
 }
@@ -72,7 +75,35 @@ func (o *wshEnvironment) Get(name string) runtime.Value {
 }
 func (o *wshEnvironment) Set(name string, v runtime.Value) {}
 func (o *wshEnvironment) Call(name string, args []runtime.Value) runtime.Value {
+	switch strings.ToLower(name) {
+	case "", "item":
+		// env("TEMP"): the variable stays symbolic, as with
+		// ExpandEnvironmentStrings, unless the script set it.
+		v := argString(args, 0)
+		o.h.recStr("environ_read", v, nil)
+		if set, ok := o.h.envVars[strings.ToLower(v)]; ok {
+			return runtime.VString(set)
+		}
+		return runtime.VString("%" + v + "%")
+	case "remove":
+		delete(o.h.envVars, strings.ToLower(argString(args, 0)))
+		return runtime.VEmpty
+	case "count", "length":
+		return runtime.VInt(int64(len(o.h.envVars)))
+	}
 	return runtime.VUnknown
+}
+
+// SetIndexed implements env("NAME") = value.
+func (o *wshEnvironment) SetIndexed(args []runtime.Value, v runtime.Value) {
+	name := argString(args, 0)
+	if o.h.envVars == nil {
+		o.h.envVars = map[string]string{}
+	}
+	if len(o.h.envVars) < 1024 {
+		o.h.envVars[strings.ToLower(name)] = v.CoerceString()
+	}
+	o.h.recStr("environ_write", name+"="+v.CoerceString(), nil)
 }
 
 type wshNetwork struct{ h *Host }
