@@ -1,0 +1,1195 @@
+[
+  {
+    "category": "format",
+    "technique": "OLE/CFB compound files (.doc, .xls, .ppt): VBA project extraction with MS-OVBA decompression, including directories with unused entries",
+    "since": "0.1.0",
+    "tests": [
+      "./extractor:TestHiddenModule",
+      "./extractor:TestCFBUnusedEntryMidDirectory"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "OOXML packages (.docx, .docm, .xlsx, .xlsm, .pptm): parts, relationships and macro sheets read from the ZIP container",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestTemplateInjectionReport",
+      ".:TestXLMOOXMLLoopAndRegister",
+      "./extractor:TestTemplateInjectionAndDDE"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Raw VBA source text as input (--input-format vba)",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestRecoveredExecutionSinks",
+      ".:TestPipelineVerdict",
+      "./internal/webapi:TestAnalyzeLimitsAndOptions"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Resource limits on hostile containers: archive member size and compression ratio, nesting depth of embedded files, oversized parts reported as a limit hit",
+    "since": "0.1.0",
+    "tests": [
+      "./extractor:TestZipBombRejected",
+      "./extractor:TestAltChunkBeyondLimitsIsReported",
+      ".:TestEmbeddedDepthLimit"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Excel 4.0 (XLM) macro sheets from .xls (BIFF8 formulas decompiled from parsed tokens) and .xlsm, including hidden and very hidden sheets",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestBIFFMacroSheet",
+      ".:TestXLMBinaryWorkbook",
+      ".:TestXLMOOXMLLoopAndRegister"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "RTF documents: \\objdata decoded the way Word reads it (parameters on control words, ignorable groups, junk characters, text in other destinations such as \\panose, junk before the OLE1 header)",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestRTFObfuscatedEquation",
+      "./extractor:TestRTFObjdataOtherDestinationAndPackage",
+      "./extractor:TestRTFObjectJunkBeforeHeader"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Encrypted .xls workbooks (FILEPASS RC4 and RC4 CryptoAPI) opened with VelvetSweatshop, common passwords or --password; cells and macro sheets decrypted",
+    "since": "0.3.0",
+    "tests": [
+      "./extractor:TestBIFFDecryption",
+      "./extractor:TestBIFFUnknownPassword"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Encrypted OOXML files (EncryptionInfo/EncryptedPackage, ECMA-376 Standard and Agile) opened with the same password list",
+    "since": "0.3.0",
+    "tests": [
+      "./extractor:TestOOXMLDecryption"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Evasive Word formats decoded in memory: Word 2003 XML and MHT with an ActiveMime VBA project, Flat OPC rebuilt into an OOXML package",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestWord2003XML",
+      ".:TestFlatOPC",
+      ".:TestMHTActiveMime"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "SYLK (.slk) files rebuilt as Excel 4.0 macro sheets with their Auto_Open name and emulated",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestSYLKMacroSheet"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "OneNote sections (.one): every embedded file extracted and classified by content (HTA, batch, scripts, documents; lure pictures skipped)",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestOneNoteEmbeddedFiles"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Emails (.eml MIME and Outlook .msg): headers, URLs from the bodies, attachments and attached messages analysed as child reports",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestEMLAttachmentsAnalysed",
+      ".:TestMSGAttachments"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "ZIP (plain, ZipCrypto, WinZip AES) and 7z archives opened in memory with the passwords infected, malware, virus and --password; members and nested archives analysed",
+    "since": "0.4.0",
+    "tests": [
+      "./extractor:TestZipArchivePasswords",
+      "./extractor:TestSevenZipPasswords",
+      ".:TestArchiveMembersAnalysed"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "PowerPoint 97-2003 (.ppt): VBA project and OLE objects stored zlib-compressed in ExOleObjStg records",
+    "since": "0.5.0",
+    "tests": [
+      "./extractor:TestPowerPointStorages"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "VBScript files emulated as Windows Script Host scripts: top-level statements, colon-separated calls, Public variables, the WScript object",
+    "since": "0.6.0",
+    "tests": [
+      ".:TestVBScriptTopLevelAndPublic",
+      ".:TestVBScriptSingleLineIfColons"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "ISO 9660 images opened as containers and their files listed for analysis",
+    "since": "0.6.0",
+    "tests": [
+      "./extractor:TestISOMembers"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "MSI packages (version 4 compound files with 4096-byte sectors) and CHM help files classified as executable content",
+    "since": "0.6.0",
+    "tests": [
+      "./extractor:TestCFBVersion4",
+      "./payload:TestClassifyContainers"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "VBScript classes (Class, Property Get/Let/Set, Default members, New, Me, Is) and a simulated Scripting.Dictionary",
+    "since": "0.8.0",
+    "tests": [
+      ".:TestVBScriptClassesAndDictionary"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Plain-text VBA inside archives and emails (exported .bas/.cls/.frm modules, macro code saved as .txt) analysed as a child report",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPlainTextVBAInArchive",
+      ".:TestVBASourceClassification"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "UTF-16 script files with a byte-order mark (saved as \"Unicode\") decoded before analysis",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestUTF16ScriptInput",
+      ".:TestUTF16TextRejectsBinary"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "Windows shortcuts (.lnk) parsed per MS-SHLLINK: header, target ID list, LinkInfo, string data, extra data blocks; truncated files give a partial result",
+    "since": "0.9.0",
+    "tests": [
+      "./lnk:TestSpecSample",
+      "./lnk:TestTruncatedInputs",
+      ".:TestShortcutTruncated"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "PDF objects read without trusting the cross-reference table: object streams, FlateDecode, ASCIIHex, ASCII85, LZW and RunLength filters, PNG predictors",
+    "since": "0.9.0",
+    "tests": [
+      "./pdf:TestFilters",
+      "./pdf:TestObjectStreamAction",
+      "./pdf:TestBrokenInputs"
+    ]
+  },
+  {
+    "category": "format",
+    "technique": "PDF encrypted with the standard security handler opened when the user password is empty (RC4, AES-128, AES-256)",
+    "since": "0.9.0",
+    "tests": [
+      "./pdf:TestEncryption",
+      "./pdf:TestEncryptionUserPassword"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Remote template injection: attachedTemplate relationship of OOXML documents and RTF \\*\\template",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestTemplateInjectionReport",
+      "./extractor:TestTemplateInjectionAndDDE",
+      "./extractor:TestRTFObfuscatedEquation"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "External OLE object with an MHTML moniker (CVE-2021-40444)",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestTemplateInjectionAndDDE"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "External OLE object with an ms-msdt moniker (Follina)",
+    "since": "0.2.0",
+    "tests": []
+  },
+  {
+    "category": "delivery",
+    "technique": "DDE and DDEAUTO fields in Word documents, including QUOTE-encoded and nested fields",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestTemplateInjectionAndDDE",
+      "./extractor:TestFieldCodesInWordBinaryText"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "INCLUDEPICTURE, INCLUDETEXT and LINK fields with remote targets",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestTemplateInjectionAndDDE",
+      "./extractor:TestWordBinaryFieldsTemplateObjectPool"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Excel DDE formulas (=cmd|'...'!A0) and DDE links",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestDDEFormula"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Equation Editor exploits in RTF objects: MTEF FONT overflow (CVE-2017-11882 / CVE-2018-0802) and MATRIX overflow (CVE-2018-0798), with the bytes after the record extracted",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestRTFObfuscatedEquation",
+      ".:TestStaticSampleRegressions"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Hyperlinks on pictures and cells of phishing workbooks",
+    "since": "0.2.0",
+    "tests": [
+      "./extractor:TestShapeHyperlinkUTF16",
+      ".:TestStaticSampleRegressions"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "QR-code lures in documents",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestStaticSampleRegressions"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Word 97-2003 (.doc): remote attached template (SttbfAssoc) and field codes in every story (headers, footnotes, comments, text boxes)",
+    "since": "0.3.1",
+    "tests": [
+      "./extractor:TestWordBinaryFieldsTemplateObjectPool",
+      "./extractor:TestWordLocalTemplateIgnored"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Word 97-2003 ObjectPool objects: class and ProgID, OLE Packages (label, original and temp path), URL monikers of linked objects (CVE-2017-0199 pattern), Equation Native data",
+    "since": "0.3.1",
+    "tests": [
+      "./extractor:TestWordBinaryFieldsTemplateObjectPool",
+      "./extractor:TestParseOle10Native"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Embedded and linked OLE objects of .xls (MBD storages) and OOXML (embeddings/): linked URL monikers, OLE Packages with scripts, embedded documents analysed recursively as children",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestXLSLinkedAndEmbeddedObjects",
+      ".:TestDocxEmbeddedPackageScript"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF carried by an Office document: active-content markers (/JavaScript, /OpenAction, /Launch..., also behind #xx name escapes) and link targets",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestXLSLinkedAndEmbeddedObjects",
+      "./payload:TestDescribePDF"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "IQY web queries that make Excel fetch a URL",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestIQY"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "DDE formulas in CSV and SYLK cells",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestCSVDDE",
+      ".:TestSYLKDDE"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Embedded Shell.Explorer.1 browser objects (CVE-2026-21509) and the URL they open, in OOXML and RTF",
+    "since": "0.5.0",
+    "tests": [
+      ".:TestShellExplorerObject",
+      ".:TestShellExplorerInArchive",
+      "./extractor:TestRTFShellExplorerObject"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Equation Editor exploits behind randomized MTEF headers, size-prefixed OLE1 native data and case-mangled stream names",
+    "since": "0.5.1",
+    "tests": [
+      "./extractor:TestMTEFRandomizedHeader",
+      "./extractor:TestEquationInMangledOle10Native",
+      "./extractor:TestRTFObjectJunkBeforeHeader"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "altChunk imports in .docx (RTF, HTML, MHT merged by Word on open) analysed as embedded files, also when padded past the part size limit",
+    "since": "0.5.1",
+    "tests": [
+      "./extractor:TestAltChunkImport",
+      "./extractor:TestAltChunkLargerThanModuleLimit",
+      "./extractor:TestAltChunkBeyondLimitsIsReported"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "RTF OLE Package objects: the carried file is extracted with its name and analysed on its own",
+    "since": "0.7.0",
+    "tests": [
+      "./extractor:TestRTFObjdataOtherDestinationAndPackage"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Shortcut command line (target and arguments) analysed like an emulated command: cmd, mshta, PowerShell -EncodedCommand, indicators",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestShortcutPowerShellTricks",
+      ".:TestShortcutMshtaIndicator",
+      ".:TestShortcutPlainProgramIsNotACommand"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "Data appended after a shortcut (padding, or a script the command reads back from the .lnk itself), also for shortcuts inside archives",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestShortcutOverlayAndArchive",
+      "./lnk:TestUnterminatedExtraData",
+      "./lnk:TestBuilderRoundTrip"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF JavaScript from /OpenAction, /AA of pages, the /Names tree and XFA forms, each with the trigger that runs it",
+    "since": "0.9.0",
+    "tests": [
+      "./pdf:TestActionsAndScripts",
+      "./pdf:TestObjectStreamAction",
+      ".:TestPDFAttachmentAnalysed"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF JavaScript exploit patterns: Acrobat exploit APIs (util.printf...), heap sprays, %u shellcode kept as an artifact",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPDFJavaScriptExploit"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF /Launch actions reported as commands, with -EncodedCommand decoded",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPDFLaunchCommand",
+      "./pdf:TestActionsAndScripts"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF /URI and /SubmitForm targets as indicators, and links to an archive, executable or IP address reported as payload links",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPDFPayloadLink",
+      "./pdf:TestActionsAndScripts"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF attachments (/EmbeddedFiles, exportDataObject) extracted and analysed as children",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPDFAttachmentAnalysed",
+      "./pdf:TestActionsAndScripts"
+    ]
+  },
+  {
+    "category": "delivery",
+    "technique": "PDF link covering most of a page or an image-only page reported as a phishing lure",
+    "since": "0.9.0",
+    "tests": []
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in the document body and read back through ActiveDocument.Paragraphs(n).Range.Text (Word 97-2003 piece table and .docx)",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestDocumentBodyDropperChain",
+      ".:TestSampleDocumentBodyPayload",
+      "./extractor:TestWordXMLText"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Endless or very long loops: bounded interpreters (step, loop and call-depth limits) for VBA and XLM, reported as a partial analysis",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestBoundedExecution",
+      ".:TestGoToLoopIsBounded",
+      "./emulation:TestXLMBudget"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "VBA stomping detection: string literals compiled into the p-code but absent from the module source",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestStompingDetection",
+      ".:TestStompingCROnlySource"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Hidden and very hidden Excel 4.0 macro sheets with Auto_Open names",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestXLMBinaryWorkbook",
+      ".:TestXLMOOXMLLoopAndRegister"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "XLM anti-sandbox probes (GET.WORKSPACE, GET.WINDOW, GET.CELL) answered with plausible values so the macro takes its real branch",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestXLMOOXMLLoopAndRegister"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in worksheet cells (Sheets/Worksheets, Range, Cells) read or written by the macro",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestVBAReadsCellsPropertiesAndVariables"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in built-in and custom document properties (OLE property sets, docProps/*.xml)",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestVBAReadsCellsPropertiesAndVariables",
+      "./extractor:TestOLEPropertySet",
+      "./extractor:TestTemplateInjectionAndDDE"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in Word document variables of .docx files (word/settings.xml)",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestVBAReadsCellsPropertiesAndVariables",
+      "./extractor:TestTemplateInjectionAndDDE"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in UserForm controls (TextBox.Text, Label.Caption)",
+    "since": "0.2.0",
+    "tests": []
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in document variables of Word 97-2003 files (StwUser table)",
+    "since": "0.3.1",
+    "tests": [
+      "./extractor:TestWordDocumentVariables",
+      ".:TestDocumentVariableDropper"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Stomped modules rebuilt from p-code by a decompiler (VBA6/VBA7, 32- and 64-bit, Declare with Lib and Alias) and emulated from the rebuilt code",
+    "since": "0.5.0",
+    "tests": [
+      "./vba/pcode:TestDecompileStatements",
+      "./vba/pcode:TestDecompileDeclare",
+      ".:TestStompedSamplesRecoveredFromPCode"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Hidden VBA modules (EvilClippy): present in the dir stream but missing from the PROJECT stream",
+    "since": "0.5.0",
+    "tests": [
+      "./extractor:TestHiddenModule",
+      "./extractor:TestProjectStreamModules"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "OLE objects identified by their storage CLSID when CompObj is missing or forged, or the RTF class name is empty or a decoy",
+    "since": "0.5.0",
+    "tests": [
+      ".:TestShellExplorerObject",
+      "./extractor:TestRTFShellExplorerObject",
+      "./extractor:TestFormatCLSID"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Branch that depends on run-time state (size of a downloaded file) explored speculatively, with its events marked speculative",
+    "since": "0.6.0",
+    "tests": [
+      ".:TestVBScriptSpeculativeBranch"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Password-protected OneNote section: encrypted embedded data of no known type reported as suspicious, not as shellcode",
+    "since": "0.6.0",
+    "tests": [
+      ".:TestOneNoteEncryptedSection",
+      "./payload:TestShellcodeRandomDataNoStubs"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Self-decrypting macros through the VBE object model (CodeModule.Lines, ReplaceLine, InsertLines): the decrypted code runs and the revealed lines are reported",
+    "since": "0.7.0",
+    "tests": [
+      ".:TestSelfDecryptingMacroVirus",
+      ".:TestCodeModificationRule"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Self-replicating macro viruses: code written into Normal.dotm reported as vba_self_replication, with Options.VirusProtection being turned off",
+    "since": "0.7.0",
+    "tests": [
+      ".:TestSelfDecryptingMacroVirus",
+      ".:TestCodeModificationRule"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload hidden in marked comment lines of a script, read back by a later stage (self_read_payload)",
+    "since": "0.8.0",
+    "tests": [
+      ".:TestSelfReadPayloadAcrossStages"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Environment checks through WMI queries (Win32_Service, Win32_OperatingSystem...) answered as a plausible Windows 10 machine",
+    "since": "0.8.0",
+    "tests": [
+      ".:TestWMIServicesQuery"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Payload placed in an On Error GoTo handler and reached with Err.Raise; Resume <label> leaves the handler",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestErrRaiseJumpsToHandler",
+      ".:TestOnErrorGoToZeroAndMissingLabel"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Loader checks on its own download: FileExists/FolderExists see the files the script created, and a simulated HTTP body has a plausible size",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestVBScriptFileExistsAfterWrite",
+      ".:TestVBScriptDownloadSizeCheck"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Decoders that need more steps than the default budget: the budget is extended while the run still produces events or larger strings, an idle loop stops at the base budget",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestAdaptiveStepBudgetExtendsProgressingRun",
+      ".:TestAdaptiveStepBudgetStopsIdleLoop"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Shortcut tricks: arguments padded with whitespace, document or browser icon on a cmd/powershell/mshta target, .pdf.lnk double extension, minimized window",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestShortcutPowerShellTricks"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Shortcut with a decoy document in one target field or a malformed LinkInfo: the program the arguments belong to is found and the mismatch reported",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestShortcutDecoyTarget",
+      "./lnk:TestCandidatesSkipMalformed"
+    ]
+  },
+  {
+    "category": "evasion",
+    "technique": "Shortcut with very long arguments or a target on a WebDAV or SMB share",
+    "since": "0.9.0",
+    "tests": []
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Static constant folding of Chr, StrReverse, Replace and concatenation, each value with the method that rebuilt it",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestReconstructedStringsHiddenByDefault"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Strings built at run time by the VBA interpreter: procedures, ByRef parameters, named arguments, arrays, string built-ins",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestPrecedenceAndArrays",
+      ".:TestByRefParameterWriteBack",
+      "./vba/runtime:TestStringBuiltinsMatchRuneSlicing"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "PowerShell 'ht'+'tp' string concatenations folded before URLs are extracted, joined URLs split",
+    "since": "0.1.0",
+    "tests": [
+      "./payload:TestFoldPowerShellConcat",
+      ".:TestPowerShellConcatenationResolvedBeforeURLs",
+      "./indicators:TestJoinedURLsAreSplit"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "UTF-7 encoded shellcode buffers passed to MultiByteToWideChar(CP_UTF7)",
+    "since": "0.1.0",
+    "tests": [
+      "./payload:TestDecodeUTF7",
+      ".:TestUTF7ShellcodeBufferRecovered"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Self-decoding Excel 4.0 macros: XLM interpreter following GOTO, RUN, IF, WHILE/FOR/NEXT and RETURN and applying FORMULA, SET.VALUE and SET.NAME; formulas written at run time are listed",
+    "since": "0.2.0",
+    "tests": [
+      "./emulation:TestXLMControlFlow",
+      "./emulation:TestParseXLM",
+      ".:TestXLMBinaryWorkbook"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Binary payload stored as hex text split across string literals, recovered statically",
+    "since": "0.3.0",
+    "tests": [
+      ".:TestHexLiteralShellcodeProfiled"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Base64 decoded through MSXML DOMDocument bin.base64/bin.hex elements, XOR with a key converted to bytes through ADODB.Stream (charset, position)",
+    "since": "0.3.1",
+    "tests": [
+      ".:TestDocumentVariableDropper"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Batch files expanded like cmd.exe: set fragments, %VAR%, %VAR:~start,len%, %VAR:old=new%, !VAR!, ^ escapes, a junk line before @echo off, set chains joined with &",
+    "since": "0.6.0",
+    "tests": [
+      "./payload:TestDeobfuscateBatch",
+      "./payload:TestBatchSetChain",
+      ".:TestOneNoteObfuscatedBatch"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "VBScript code built as a string and run with Execute/ExecuteGlobal",
+    "since": "0.6.0",
+    "tests": [
+      ".:TestVBScriptExecute",
+      ".:TestOneNoteVBScriptStages"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "PowerShell started through cmd /c or %ComSpec% with abbreviated, mixed-case switches: the wrapper is removed and -EncodedCommand decoded",
+    "since": "0.7.0",
+    "tests": [
+      "./payload:TestUnwrapShellAndEncodedCommand"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Static PowerShell deobfuscation: string decoder functions (character skip with reversal, hex XOR with a constant), iex through a variable, +, -f, [char], -replace folding, Windows APIs of the result",
+    "since": "0.8.0",
+    "tests": [
+      "./payload:TestDeobfuscatePowerShellStringFunctionAndIex",
+      "./payload:TestDeobfuscatePowerShellHexXor",
+      "./payload:TestDeobfuscatePowerShellLiteralsUntouched"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "JavaScript from obfuscator.io (rotated string array, Base64 + RC4 decoder, decoder aliases): strings resolved statically",
+    "since": "0.8.0",
+    "tests": [
+      "./payload:TestResolveObfuscatorIO"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "Procedures shuffled into blocks chained by GoTo (labels and line numbers, out of nested blocks) run in execution order",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestGoToFollowsLabels",
+      ".:TestGoToOutOfNestedBlocksAndLineNumbers"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "VBScript Eval of an expression or a function name (phase dispatch loaders)",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestVBScriptEvalDispatch"
+    ]
+  },
+  {
+    "category": "obfuscation",
+    "technique": "PDF JavaScript literals hidden with unescape and String.fromCharCode decoded before indicators are extracted",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestPDFJavaScriptExploit"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Commands run through Shell, WScript.Shell Run/Exec and WMI Win32_Process.Create, with module and line of the call",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestRecoveredExecutionSinks",
+      ".:TestUnknownReceiverPreservesEvidence"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "PowerShell -EncodedCommand decoded, with its URLs traced to the decoded payload",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestRecoveredExecutionSinks",
+      ".:TestBase64CommandNotRepeated",
+      "./payload:TestUnwrapShellAndEncodedCommand"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "certutil -decode reproduced over a virtual file system built from what the macro wrote; an input the macro never wrote is reported, not invented",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestDocumentBodyDropperChain",
+      ".:TestCertutilInputNotWrittenIsReported",
+      ".:TestSampleDocumentBodyPayload"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Scripts passed to ScriptControl.AddCode reported as script payloads with their function calls, not as command lines",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestScriptControlIsNotACommand",
+      ".:TestScriptControlUndefinedFunction"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Buffers handed to declared Windows APIs through simulated VarPtr pointers, shown in full when no decoding applies",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestUTF7ShellcodeBufferRecovered",
+      ".:TestUndecodableBufferShownInFull"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Files the macro or script writes (SaveAs2, FileSystemObject, ADODB.Stream.SaveToFile) kept as artifacts with path and hash",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestNamedArgumentsParsed",
+      ".:TestDocumentBodyDropperChain",
+      ".:TestDocumentVariableDropper"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Download and run through XMLHTTP/WinHttp and ADODB.Stream: the URL and the saved path are reported, the content is not fetched",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestVBScriptDownloadSizeCheck"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "File type identification of payloads from their headers (PE, OLE/CFB, PDF, scripts, shortcuts)",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestSampleDocumentBodyPayload",
+      "./payload:TestDescribePDF",
+      "./payload:TestClassifyContainers"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "XLM EXEC, CALL and REGISTER with API aliases (URLDownloadToFileA, WinExec...) simulated as commands and downloads; FOPEN/FWRITE as file writes",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestXLMBinaryWorkbook",
+      ".:TestXLMOOXMLLoopAndRegister",
+      "./emulation:TestXLMFileWrite"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "VBA reaching Excel 4.0 macros through ExecuteExcel4Macro and Application.Run",
+    "since": "0.2.0",
+    "tests": [
+      ".:TestVBAReadsCellsPropertiesAndVariables"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Shellcode API hashing resolved to module!function: classic ROR13 block_api hashes and the seeded, chained variant",
+    "since": "0.3.0",
+    "tests": [
+      "./payload:TestROR13KnownValue",
+      "./payload:TestProfileReverseHTTPSClassic",
+      "./payload:TestProfileSeededHashes"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Stager configuration from shellcode: reverse_http(s) host, port, URI, User-Agent and Host header, reverse_tcp IP and port, reported as indicators",
+    "since": "0.3.0",
+    "tests": [
+      "./payload:TestProfileReverseHTTPSClassic",
+      "./payload:TestProfileSeededHashes",
+      "./payload:TestProfileReverseTCP"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Shellcode XOR decoder stubs and single-byte XOR keys that reveal URLs; PE files, text and random data are not profiled as shellcode",
+    "since": "0.3.0",
+    "tests": [
+      "./payload:TestProfileXORLayers",
+      "./payload:TestProfileSkipsFilesAndNoise",
+      "./payload:TestShellcodeRandomDataNoStubs"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "PE profile: subsystem, entry point, sections with entropy and RWX flags, grouped imports, .NET and UPX markers, overlay, PDB path",
+    "since": "0.3.0",
+    "tests": [
+      "./payload:TestDescribePE"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Commands that JScript or VBScript run through a WScript.Shell handed to ScriptControl.AddObject",
+    "since": "0.3.1",
+    "tests": [
+      ".:TestDocumentVariableDropper"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Dropped JAR files identified with their main class",
+    "since": "0.3.1",
+    "tests": [
+      ".:TestDocumentVariableDropper",
+      ".:TestSampleRegressions"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Script stages written to disk and launched with wscript/cscript followed stage by stage as child reports, with WScript.ScriptFullName and WScript.Arguments set from the launch command",
+    "since": "0.6.0",
+    "tests": [
+      ".:TestOneNoteVBScriptStages",
+      ".:TestSelfReadPayloadAcrossStages"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Base64 literals decoded by [Convert]::FromBase64String inside a PowerShell command (UTF-8 or UTF-16LE text, such as C# loaders compiled in memory)",
+    "since": "0.7.0",
+    "tests": [
+      "./payload:TestFromBase64Literals"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "PowerShell stage that reads back a Base64 file the script dropped, from an offset",
+    "since": "0.8.0",
+    "tests": [
+      "./payload:TestPowerShellFileReads"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Script that downloads with XMLHTTP and runs PowerShell reported as script_download_execute",
+    "since": "0.8.0",
+    "tests": []
+  },
+  {
+    "category": "payload",
+    "technique": "WMI process creation through SWbemLocator, Methods_(\"Create\").InParameters.SpawnInstance_() and ExecMethod_",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestVBScriptWMILocatorExecMethod"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Startup-folder persistence resolved through WshShell.SpecialFolders",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestVBScriptSpecialFoldersStartup"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Files a command line writes with echo and decodes with certutil -decode / -decodehex rebuilt (hex batch stage, Base64 appended in parts)",
+    "since": "1.0.1",
+    "tests": [
+      "./payload:TestEchoDecodeHexBatch",
+      "./payload:TestEchoDecodeBase64Appended"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Configuration of a GuLoader PowerShell stage: payload file, script offset, registry persistence, relaunch method",
+    "since": "1.1.0",
+    "tests": [
+      "./malconf:TestGuLoaderPowerShellStage"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Configuration of a Cobalt Strike beacon (settings table in clear or XORed with 0x2E or 0x69): servers, URIs, user agent, sleep, watermark, public key",
+    "since": "1.1.0",
+    "tests": [
+      "./malconf:TestCobaltStrikeBeacon"
+    ]
+  },
+  {
+    "category": "payload",
+    "technique": "Address a PowerShell shellcode runner downloads its code from, reported as a configuration and as indicators",
+    "since": "1.1.0",
+    "tests": [
+      "./malconf:TestPowerShellShellcodeRunner",
+      ".:TestMalwareConfigInReport"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Text and JSON reports with evidence IDs (event-N, command-N, payload-N): a long value is printed once and referenced elsewhere",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestBase64CommandNotRepeated",
+      ".:TestScriptControlIsNotACommand",
+      ".:TestTextOmitsIndicatorsAndLimitations"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "--show-strings: deduplicated reconstructed strings with module, procedure and line",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestReconstructedStringsHiddenByDefault"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "--dump-payloads: decoded payloads and dropped files saved with neutral extensions and a manifest, never overwriting",
+    "since": "0.1.0",
+    "tests": [
+      "./cmd/maldoctrace:TestDumpPayloads",
+      "./cmd/maldoctrace:TestDumpFlagEndToEnd",
+      "./cmd/maldoctrace:TestArtifactKind"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "A panic in a pipeline stage becomes a diagnostic and earlier evidence is kept",
+    "since": "0.1.0",
+    "tests": [
+      ".:TestRecoveredPanicBecomesDiagnostic"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Batch jsonl output with --recursive (one JSON line per file)",
+    "since": "0.1.0",
+    "tests": []
+  },
+  {
+    "category": "output",
+    "technique": "List of what was checked when nothing is found (checks)",
+    "since": "0.3.1",
+    "tests": [
+      "./extractor:TestWordBinaryFieldsTemplateObjectPool"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Verdict (malicious, suspicious, clean, unknown) with a 0-100 risk score and reasons; a partial analysis or a PDF without active content is unknown, never clean",
+    "since": "0.4.0",
+    "tests": [
+      ".:TestVerdictLevels",
+      ".:TestPipelineVerdict",
+      ".:TestPDFPlainIsUnknown"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "--fail-on suspicious|malicious turns the verdict into exit code 3",
+    "since": "0.4.0",
+    "tests": [
+      "./cmd/maldoctrace:TestFailOn",
+      ".:TestVerdictAtLeast"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Creation and modification times of OLE storages for the case timeline",
+    "since": "0.5.0",
+    "tests": [
+      "./extractor:TestStorageTimes"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Execution chain: every layer (archive member, embedded object, command, decoded payload...) in one tree with type, hash, verdict and indicators",
+    "since": "0.9.0",
+    "tests": [
+      ".:TestExecutionChain",
+      ".:TestShortcutOverlayAndArchive"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "STIX 2.1 bundle (--format stix): malware-analysis object, file/process/url/ipv4 observables, indicators with patterns and confidence, relationships",
+    "since": "0.9.0",
+    "tests": [
+      "./export:TestSTIXBundle",
+      "./export:TestUUID5"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "MISP event (--format misp): file and process objects with references, network attributes with to_ids, verdict tags",
+    "since": "0.9.0",
+    "tests": [
+      "./export:TestMISPEvent"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Shortcut metadata of the machine that made the link: NetBIOS name, tracker droid, volume serial, target timestamps",
+    "since": "0.9.0",
+    "tests": [
+      "./lnk:TestSpecSample",
+      ".:TestShortcutPowerShellTricks"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "MITRE ATT&CK techniques on static findings and commands",
+    "since": "1.0.0",
+    "tests": [
+      "./attack:TestForCommand",
+      "./attack:TestNamesCoverMappings",
+      "./internal/webapi:TestAnalyzeAllFormats"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Web version engine entry point: text, JSON, STIX and MISP outputs from one call, input size and format checks, recovered files as a ZIP encrypted with the password infected",
+    "since": "1.0.0",
+    "tests": [
+      "./internal/webapi:TestAnalyzeAllFormats",
+      "./internal/webapi:TestAnalyzeLimitsAndOptions",
+      "./internal/webapi:TestZip"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "Code similarity hash (mdt-code-1): the same macro or script with renamed identifiers, changed literals, junk code and reordered procedures hashes alike",
+    "since": "1.1.0",
+    "tests": [
+      "./similarity:TestVBAVariantsHashAlike",
+      "./similarity:TestSetIgnoresModuleLayout",
+      "./similarity:TestJScriptVariants",
+      "./similarity:TestPowerShellVariants",
+      "./similarity:TestXLMVariants",
+      ".:TestCodeSimilarityInReport"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "cluster command: groups reports whose code has the same or a near similarity hash",
+    "since": "1.1.0",
+    "tests": [
+      "./cmd/maldoctrace:TestClusterItems"
+    ]
+  },
+  {
+    "category": "output",
+    "technique": "serve mode: analysis over HTTP (raw body or multipart upload; JSON, text, STIX and MISP), with size, time and concurrency limits and an optional bearer token",
+    "since": "1.1.0",
+    "tests": [
+      "./internal/httpapi:TestAnalyzeRawBody",
+      "./internal/httpapi:TestAnalyzeMultipartAndFormats",
+      "./internal/httpapi:TestRejections",
+      "./internal/httpapi:TestHealthNeedsNoToken",
+      "./internal/httpapi:TestBusy"
+    ]
+  }
+]
