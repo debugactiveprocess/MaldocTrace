@@ -406,6 +406,7 @@ func finalizeReport(r *report.Report) {
 			r.Commands[i].Attack = attack.ForCommand(r.Commands[i].CommandLine, r.Commands[i].Receiver)
 		}
 	}
+	extractMalwareConfigs(r)
 	payloadSimilarity(r)
 	computeVerdict(r)
 	r.Chain = buildChain(r)

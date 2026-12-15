@@ -2,7 +2,10 @@
 // renderer for analysis results.
 package report
 
-import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
+import (
+	"github.com/debugactiveprocess/MaldocTrace/malconf"
+	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
+)
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
 const SchemaVersion = "1.10.0"
@@ -84,8 +87,19 @@ type Report struct {
 	// CodeSimilarity is the similarity hash of the input's own code: its
 	// VBA modules and Excel 4.0 macro sheets together, or the script.
 	CodeSimilarity *CodeSimilarity `json:"code_similarity,omitempty"`
+	// MalwareConfigs are the configurations read from recovered final
+	// stages of known families: addresses, keys, persistence.
+	MalwareConfigs []MalwareConfig `json:"malware_configs,omitempty"`
 	DurationMs     int64           `json:"duration_ms"`
 	Stats          Stats           `json:"stats"`
+}
+
+// MalwareConfig is the configuration of one recognised stage. EvidenceID
+// names the decoded payload it was read from; Artifact the written file.
+type MalwareConfig struct {
+	EvidenceID string `json:"evidence_id,omitempty"`
+	Artifact   string `json:"artifact,omitempty"`
+	malconf.Config
 }
 
 // CodeSimilarity is a hash of code after normalisation (comments and

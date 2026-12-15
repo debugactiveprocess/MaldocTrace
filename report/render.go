@@ -56,6 +56,7 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 		fmt.Fprintln(&b, "\n-- Execution chain (details below and in JSON chain) --")
 		renderLayer(&b, r.Chain, "", "")
 	}
+	renderMalwareConfigs(&b, r.MalwareConfigs)
 	if r.Shortcut != nil {
 		renderShortcut(&b, r.Shortcut)
 	}
@@ -735,4 +736,66 @@ func renderPDF(b *strings.Builder, p *PDFDocument) {
 			fmt.Fprintf(b, "  %-13s %s\n", k+":", v)
 		}
 	}
+}
+
+// renderMalwareConfigs prints the configuration of each recognised stage.
+func renderMalwareConfigs(b *strings.Builder, configs []MalwareConfig) {
+	if len(configs) == 0 {
+		return
+	}
+	fmt.Fprintln(b, "\n-- Malware configuration --")
+	for _, c := range configs {
+		from := c.EvidenceID
+		if from == "" {
+			from = c.Artifact
+		}
+		fmt.Fprintf(b, "  %s (confidence %s; %s; from %s)\n", c.Family, c.Confidence, c.Extractor, from)
+		for _, e := range c.Endpoints {
+			v := e.URL
+			if v == "" {
+				v = e.Host
+				if e.Port != 0 {
+					v = fmt.Sprintf("%s:%d", e.Host, e.Port)
+				}
+				if e.Protocol != "" {
+					v = e.Protocol + " " + v
+				}
+			}
+			fmt.Fprintf(b, "    %s: %s\n", e.Role, v)
+		}
+		line := func(name, v string) {
+			if v != "" {
+				fmt.Fprintf(b, "    %s: %s\n", name, v)
+			}
+		}
+		line("user agent", c.UserAgent)
+		line("campaign id", c.CampaignID)
+		line("mutex", c.Mutex)
+		line("install path", c.InstallPath)
+		for _, p := range c.Persistence {
+			line("persistence", p)
+		}
+		for _, k := range sortedKeys(c.Settings) {
+			line(k, c.Settings[k])
+		}
+		for _, k := range sortedKeys(c.Keys) {
+			v := c.Keys[k]
+			if len(v) > 64 {
+				v = fmt.Sprintf("%s... (%d hex digits, whole in JSON)", v[:64], len(v))
+			}
+			line("key "+k, v)
+		}
+		for _, n := range c.Notes {
+			line("note", n)
+		}
+	}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
