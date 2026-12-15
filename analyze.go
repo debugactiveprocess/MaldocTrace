@@ -174,6 +174,7 @@ func AnalyzeFromBytes(parent context.Context, data []byte, path string, opts Opt
 	}
 	runStage(r, "static", func() { staticAnalysis(res, r) })
 	runStage(r, "pcode", func() { rebuildFromPCode(res, r, opts) })
+	runStage(r, "similarity", func() { moduleSimilarity(res, r, "vba") })
 	runStage(r, "embedded", func() { processChildren(ctx, r, embeddedFiles(res), opts) })
 	if res.HasModules() || res.HasXLM() {
 		runStage(r, "emulation", func() { runEmulation(ctx, res, r, opts) })
@@ -233,6 +234,7 @@ func AnalyzeVBA(text, name string, opts Options) *report.Report {
 		for _, m := range synthetic.Modules {
 			detectCodeModification(r, m.Name, m.Code, "module source")
 		}
+		moduleSimilarity(synthetic, r, "vba")
 	})
 	runStage(r, "emulation", func() { runEmulation(ctx, synthetic, r, opts) })
 	if r.Status != "failed" && (len(r.Diagnostics) > 0 || len(r.LimitsHit) > 0) {

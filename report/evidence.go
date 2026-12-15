@@ -52,6 +52,8 @@ type DecodedPayload struct {
 	Status      string   `json:"status"`
 	Error       string   `json:"error,omitempty"`
 	Depth       int      `json:"depth"`
+	// Similarity is the similarity hash of a recovered script.
+	Similarity *CodeSimilarity `json:"code_similarity,omitempty"`
 }
 
 // ScriptCall is an invocation of a function inside a script engine hosted by

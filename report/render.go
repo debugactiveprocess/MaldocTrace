@@ -49,6 +49,9 @@ func RenderTextWith(r *Report, opt TextOptions) string {
 	fmt.Fprintf(&b, "Format: %s\n", r.Format)
 	fmt.Fprintf(&b, "Status: %s | Macros: %s\n", r.Status, r.Macros)
 	fmt.Fprintf(&b, "Operational: %s | Semantic coverage: %s\n", r.OperationalStatus, r.SemanticCoverage)
+	if s := r.CodeSimilarity; s != nil {
+		fmt.Fprintf(&b, "Code similarity: %s (simhash %s; %d tokens in %d blocks; %s)\n", s.Hash, s.SimHash, s.Tokens, s.Blocks, strings.Join(s.Languages, ", "))
+	}
 	if r.Chain != nil && len(r.Chain.Children) > 0 {
 		fmt.Fprintln(&b, "\n-- Execution chain (details below and in JSON chain) --")
 		renderLayer(&b, r.Chain, "", "")

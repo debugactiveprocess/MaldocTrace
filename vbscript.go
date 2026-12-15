@@ -49,7 +49,10 @@ func AnalyzeVBScript(ctx context.Context, text, name string, opts Options) *repo
 	}
 	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
-	runStage(r, "static", func() { detectCommentPayload(r, "Script", text) })
+	runStage(r, "static", func() {
+		detectCommentPayload(r, "Script", text)
+		moduleSimilarity(synthetic, r, "vbscript")
+	})
 	runStage(r, "emulation", func() { runEmulation(ctx, synthetic, r, opts) })
 	if r.Status != "failed" && (len(r.Diagnostics) > 0 || len(r.LimitsHit) > 0) {
 		r.Status = "partial"
