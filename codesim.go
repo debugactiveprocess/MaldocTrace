@@ -86,3 +86,26 @@ func payloadSimilarity(r *report.Report) {
 		p.Similarity = toCodeSimilarity(similarity.Code(l, text), strings.ToLower(p.Language))
 	}
 }
+
+// scriptSimilarity hashes the script blocks of a script file (a .js file,
+// the blocks of an HTML application or a Windows Script File), each in its
+// own language, as the report's code_similarity.
+func scriptSimilarity(r *report.Report, run *scriptRun) {
+	var all similarity.Set
+	langs := map[string]bool{}
+	for _, b := range run.blocks {
+		l, ok := similarity.LangOf(b.lang)
+		if !ok {
+			continue
+		}
+		if all.Add(l, b.code).Tokens > 0 {
+			langs[b.lang] = true
+		}
+	}
+	var names []string
+	for n := range langs {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	r.CodeSimilarity = toCodeSimilarity(all.Result(), names...)
+}

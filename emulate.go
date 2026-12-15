@@ -125,6 +125,11 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 		d.ints[strings.ToLower(pm.ext.Name)].SetSource(pm.src)
 	}
 
+	// JScript blocks of a script file run on the same host and budget, in
+	// the order the two languages first appear in the file.
+	if js := opts.jscript; js != nil && js.jscriptFirst() {
+		runJScript(ctx, host, pool, r, js, opts)
+	}
 	var entries []entryProc
 	for _, pm := range parsed {
 		it := d.ints[strings.ToLower(pm.ext.Name)]
@@ -150,6 +155,10 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 		}
 		d.ints[strings.ToLower(ep.module)].CallProc(ep.proc, nil)
 		r.Coverage.EmulatedProcedures++
+	}
+
+	if js := opts.jscript; js != nil && !js.jscriptFirst() {
+		runJScript(ctx, host, pool, r, js, opts)
 	}
 
 	for _, ep := range host.XLMEntries() {
