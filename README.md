@@ -9,6 +9,7 @@ Give it a Word or Excel file, an RTF, a OneNote section, a PDF, a Windows shortc
 - a **verdict** (`malicious`, `suspicious`, `clean` or `unknown`) with the reasons behind it;
 - the **commands** the file would launch, already deobfuscated (PowerShell, `cmd`, `mshta`, WMI...);
 - the **payloads** it would decode or drop (scripts, shellcode, PE files), which you can save to disk safely;
+- the **malware configuration** when the last stage is a known one (GuLoader, Cobalt Strike, Metasploit stagers): servers, keys, persistence;
 - the **indicators** (URLs, domains, IPs, paths, registry keys);
 - the **execution chain**: every layer from the file you received to the last stage, in one tree.
 
@@ -25,9 +26,20 @@ pip install maldoctrace                              # any OS with Python 3.8+ (
 brew install debugactiveprocess/tap/maldoctrace      # macOS / Linux
 scoop bucket add maldoctrace https://github.com/debugactiveprocess/scoop-bucket
 scoop install maldoctrace/maldoctrace                # Windows
+docker pull ghcr.io/debugactiveprocess/maldoctrace   # container image (amd64 and arm64)
 ```
 
 Or download a binary for Windows, Linux or macOS from the [Releases](https://github.com/debugactiveprocess/MaldocTrace/releases) page.
+
+It is also packaged by these distributions and toolkits:
+
+| Where | How to get it |
+|---|---|
+| [BlackArch Linux](https://github.com/BlackArch/blackarch/tree/master/packages/maldoctrace) | `pacman -S maldoctrace` (groups `blackarch-malware` and `blackarch-forensic`) |
+| [Pentoo Linux](https://github.com/pentoo/pentoo-overlay/tree/master/app-forensics/maldoctrace) | `emerge app-forensics/maldoctrace`, also on Gentoo with the Pentoo overlay |
+| [dfirws](https://github.com/reuteras/dfirws) (DFIR in Windows Sandbox) | included in the Full and Basic profiles |
+
+Their versions follow their own schedule and can be older than the latest release; `maldoctrace version` tells which one you have.
 
 Analyse a file:
 
@@ -35,7 +47,14 @@ Analyse a file:
 maldoctrace analyze invoice.docm                     # readable report
 maldoctrace analyze samples.zip                      # archives are opened in memory (tries "infected", "malware", "virus")
 maldoctrace analyze invoice.docm --format json > report.json
-maldoctrace analyze ./quarantine --recursive --format jsonl   # a whole folder, one JSON line per file
+maldoctrace analyze ./quarantine --recursive --format jsonl > reports.jsonl   # a whole folder, one JSON line per file
+maldoctrace cluster reports.jsonl                    # which of those files share the same macro or script
+```
+
+Or with the container, with no network at all:
+
+```bash
+docker run --rm --network none -v "$PWD:/data:ro" ghcr.io/debugactiveprocess/maldoctrace analyze /data/invoice.docm
 ```
 
 ## What it understands
@@ -64,7 +83,7 @@ Verdict: MALICIOUS (risk 100/100)
   +20 11 network indicator(s)
 ```
 
-Then come the sections that apply to the file: the execution chain, static findings, recovered commands, decoded payloads, the shortcut or PDF structure, and the simulated operations. Items refer to each other by ID (`command-1`, `payload-1`, `event-3`), so a long value is printed once.
+Then come the sections that apply to the file: the execution chain, static findings, recovered commands, decoded payloads, the malware configuration, the shortcut or PDF structure, and the simulated operations. Items refer to each other by ID (`command-1`, `payload-1`, `event-3`), so a long value is printed once.
 
 Two verdicts need care:
 
@@ -94,6 +113,11 @@ Exit codes: `0` analysis done (whatever the verdict), `1` error, `2` usage error
 
 `maldoctrace serve` is the tool as a local HTTP service: `POST /analyze` with the file as the body (or a multipart `file` field) returns the report as JSON, text, STIX or MISP. It listens on `127.0.0.1:8080` unless told otherwise, limits the size, time and number of analyses, and asks for a bearer token when `MALDOCTRACE_TOKEN` is set. The same binary is published as a container image, `ghcr.io/debugactiveprocess/maldoctrace`, which runs `serve` by default.
 
+```bash
+maldoctrace serve
+curl --data-binary @invoice.docm "http://127.0.0.1:8080/analyze?name=invoice.docm"
+```
+
 A [Cortex analyzer](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/cortex) (for TheHive) and an [Assemblyline service](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/assemblyline) are in [`integrations/`](https://github.com/debugactiveprocess/MaldocTrace/blob/main/integrations/README.md). Both are new and have been tested against the libraries of those platforms, not yet on production installations: reports of what breaks are welcome.
 
 ## Web version
@@ -103,6 +127,10 @@ A [Cortex analyzer](https://github.com/debugactiveprocess/MaldocTrace/blob/main/
 Nothing leaves the browser: the page has no server side, its Content Security Policy forbids network requests, and the worker that runs the engine has its network functions removed once the engine is loaded. Once opened, the page also works offline (it can be installed as an app).
 
 It has the limits of a browser tab: files up to 64 MB, a time limit per file (60 seconds by default, up to 10 minutes) and less memory than the command-line tool. For larger files, batches of folders, `--dump-payloads` into a directory or pipelines, use the command line.
+
+## Listed in
+
+[ForensicsTools](https://github.com/mesquidar/ForensicsTools), a curated list of free and open forensic analysis tools, and the [BlackArch tools index](https://blackarch.org/malware.html).
 
 ## Limits
 
@@ -127,6 +155,7 @@ print(report["verdict"], report["risk_score"])
 - [Coverage](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/coverage.md): every technique handled, the release that added it and the tests that cover it.
 - [Benchmark](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/benchmark.md): MaldocTrace next to olevba and XLMMacroDeobfuscator on public samples, with the scripts to repeat it.
 - [Development](https://github.com/debugactiveprocess/MaldocTrace/blob/main/docs/development.md): building, project layout, tests, fuzzing and releases.
+- [Contributing](https://github.com/debugactiveprocess/MaldocTrace/blob/main/CONTRIBUTING.md): checks before a pull request, the regression corpus and the rules about samples.
 - [Changelog](https://github.com/debugactiveprocess/MaldocTrace/blob/main/CHANGELOG.md).
 
 ## Acknowledgements
