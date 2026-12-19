@@ -1,0 +1,31 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "complete",
+  "format": "Windows shortcut (LNK)",
+  "macros": "absent",
+  "static_findings": [
+    "lnk_command",
+    "lnk_double_extension",
+    "lnk_icon_spoofing",
+    "lnk_minimized",
+    "lnk_padded_arguments"
+  ],
+  "commands": [
+    "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -nop -w hidden -enc VwByAGkAdABlAC0ASABvAHMAdAAgAGgAaQA="
+  ],
+  "decoded_payloads": [
+    {
+      "kind": "PowerShell EncodedCommand",
+      "content": "Write-Host hi"
+    }
+  ],
+  "artifacts": [],
+  "indicators": [
+    "command %SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "command %SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -nop -w hidden -enc VwByAGkAdABlAC0ASABvAHMAdAAgAGgAaQA=",
+    "path %ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe",
+    "path %SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  ],
+  "children": []
+}

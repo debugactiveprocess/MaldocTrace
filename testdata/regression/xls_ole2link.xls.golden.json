@@ -1,0 +1,18 @@
+{
+  "verdict": "malicious",
+  "risk_score": 60,
+  "status": "complete",
+  "format": "cfb",
+  "macros": "absent",
+  "static_findings": [
+    "external_ole"
+  ],
+  "commands": [],
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [
+    "domain example.org",
+    "url http://example.org/payload.hta"
+  ],
+  "children": []
+}

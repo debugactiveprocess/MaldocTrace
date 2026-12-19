@@ -1,0 +1,19 @@
+{
+  "verdict": "malicious",
+  "risk_score": 75,
+  "status": "partial",
+  "format": "cfb",
+  "macros": "present",
+  "static_findings": [
+    "vba_stomping"
+  ],
+  "commands": [],
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [
+    "command mshta http://example.org/stomped.hta",
+    "domain example.org",
+    "url http://example.org/stomped.hta"
+  ],
+  "children": []
+}

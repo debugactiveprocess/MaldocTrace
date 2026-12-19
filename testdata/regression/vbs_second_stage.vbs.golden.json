@@ -1,0 +1,44 @@
+{
+  "verdict": "malicious",
+  "risk_score": 85,
+  "status": "complete",
+  "format": "vba",
+  "macros": "present",
+  "static_findings": [],
+  "commands": [
+    "wscript.exe stage.vbs"
+  ],
+  "decoded_payloads": [],
+  "artifacts": [
+    {
+      "path": "stage.vbs",
+      "file_type": "",
+      "sha256": "4d581f4795d12e3e45335f76fd85d6686201787df2ef8d1fae6f591204ca73d9"
+    }
+  ],
+  "indicators": [
+    "command CreateObject(\"WScript.Shell\").Run \"wscript.exe stage.vbs\", 0, False",
+    "command WScript.Shell",
+    "command wscript.exe stage.vbs",
+    "sha256 4d581f4795d12e3e45335f76fd85d6686201787df2ef8d1fae6f591204ca73d9"
+  ],
+  "children": [
+    {
+      "source": "script_stage",
+      "name": "stage.vbs",
+      "report": {
+        "verdict": "clean",
+        "risk_score": 0,
+        "status": "complete",
+        "format": "vbscript",
+        "macros": "absent",
+        "static_findings": [],
+        "commands": [],
+        "decoded_payloads": [],
+        "artifacts": [],
+        "indicators": [],
+        "children": []
+      }
+    }
+  ]
+}

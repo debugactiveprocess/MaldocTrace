@@ -1,0 +1,17 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "complete",
+  "format": "rtf",
+  "macros": "absent",
+  "static_findings": [
+    "embedded_ole",
+    "equation_editor_exploit",
+    "ole_autoupdate"
+  ],
+  "commands": [],
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [],
+  "children": []
+}
