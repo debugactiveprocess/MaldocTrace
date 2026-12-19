@@ -7,7 +7,7 @@ Requires Go 1.23+. Dependencies: `golang.org/x/text` and, for 7z archives, [`git
 Install a tagged release:
 
 ```bash
-go install github.com/debugactiveprocess/MaldocTrace/cmd/maldoctrace@v1.0.1
+go install github.com/debugactiveprocess/MaldocTrace/cmd/maldoctrace@v1.1.0
 ```
 
 Or build from a release tarball or a clone:
