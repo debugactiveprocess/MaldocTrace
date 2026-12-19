@@ -29,7 +29,7 @@ const (
 	regressionDir     = "testdata/regression"
 	// nextRelease is the release the Unreleased section of the changelog
 	// becomes; techniques added since the last release carry it.
-	nextRelease = "1.1.0"
+	nextRelease = "1.2.0"
 	// maxUntested is the number of catalogued techniques with no test yet.
 	maxUntested = 6
 )

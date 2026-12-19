@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
+JScript files, HTML applications and Windows Script Files are now emulated, recovered final stages are read for their malware configuration, and the analysis can run as a local HTTP service or from a container image. The JSON schema is 1.11.0; every new field is optional. On the full sample set (1,020 files) three verdicts go up and none goes down. On 503 recent files 14 go up and two go down: a bot-verification page that was `unknown` only because it did not parse as VBA, and a browser exploit in modern JavaScript, which the interpreter does not run and is now `unknown` (partial).
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_1.1.0_windows_amd64.zip`, `maldocTrace_1.1.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_1.1.0_linux_amd64.tar.gz`, `maldocTrace_1.1.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_1.1.0_darwin_amd64.tar.gz`, `maldocTrace_1.1.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`), pull `ghcr.io/debugactiveprocess/maldoctrace:1.1.0`, or use the [web version](https://debugactiveprocess.github.io/MaldocTrace/).
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **JScript interpreter** (new package `jscript`, pure Go): `.js` and `.jse` files, the JScript blocks of HTML applications (`.hta`) and Windows Script Files (`.wsf`), scripts carried by documents and archives, and scripts written and launched by an earlier stage are now emulated on the same simulated Windows Script Host as VBScript: `ActiveXObject`, `GetObject`, `WScript`, `Enumerator`, conditional compilation, `eval` and `Function`. Code built at run time and evaluated is reported as a decoded payload. The report `format` can now be `jscript`, `hta`, `wsf` or `html`. The language is ES3 with the common later additions; scripts written for Node.js or a browser are recognised and reported as such.
@@ -18,6 +34,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `integrations/`: a Cortex analyzer with TheHive report templates, and an Assemblyline service.
 - [`docs/coverage.md`](docs/coverage.md): every technique handled, the release that added it and the tests that cover it, generated from a catalogue the test suite checks.
 - [`docs/benchmark.md`](docs/benchmark.md) and `benchmark/`: a comparison with olevba and XLMMacroDeobfuscator on 138 MalwareBazaar documents, with the script, the sample hashes and the limits of the comparison.
+- Regression corpus (`testdata/regression/`): one synthetic input per technique with a golden file of its whole report, started by [@Beehtrix](https://github.com/Beehtrix) (#45). `tools/compare_verdicts.py` compares the verdicts of two binaries on a private collection, and `CONTRIBUTING.md` explains both.
+
+### Changed
+
+- JavaScript written for Node.js or a browser is reported as such, with what could be decoded, instead of as VBA that fails to parse. A standalone `.js`, `.hta` or `.wsf` file therefore has the report `format` `jscript`, `hta`, `wsf` or `html` where it had `vba`.
 
 ## [1.0.1] - 2026-12-09
 

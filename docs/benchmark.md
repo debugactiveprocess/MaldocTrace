@@ -7,7 +7,7 @@ Read the limits before the numbers. This is a small set, it has no ground truth,
 ## What was run
 
 - **Samples:** 138 Office documents (78 OLE, 60 OOXML) downloaded from [MalwareBazaar](https://bazaar.abuse.ch/). They are every Office document in the MalwareBazaar archives we had; none was picked or removed after seeing a result.
-- **Tools:** MaldocTrace (a development build of the 1.1.0 branch), olevba 0.60.2 and XLMMacroDeobfuscator 0.2.7, each with its defaults, one process per file, 120 s timeout. olevba ran with `--json`; XLMMacroDeobfuscator ran again with the password `VelvetSweatshop` when it reported an encrypted workbook.
+- **Tools:** MaldocTrace (a build of the 1.1.0 branch), olevba 0.60.2 and XLMMacroDeobfuscator 0.2.7, each with its defaults, one process per file, 120 s timeout. olevba ran with `--json`; XLMMacroDeobfuscator ran again with the password `VelvetSweatshop` when it reported an encrypted workbook.
 - **ViperMonkey was not run.** It needs Python 2.7 or its Docker image, and neither was available on the machine used. The script runs it when `vmonkey` is installed; its column is missing here, not zero.
 - **Machine:** Windows 11, 8 files in parallel. Times are wall-clock per process and include the start of the interpreter for the Python tools.
 
