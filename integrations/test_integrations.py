@@ -54,6 +54,14 @@ REPORT = {
 
 
 class CortexMapping(unittest.TestCase):
+    def test_safe_name(self):
+        # The extension is kept (a script is recognised by it) and the name
+        # cannot leave the directory.
+        for name, want in (("invoice.vbs", "invoice.vbs"), ("..\\..\\x/../a.js", "a.js"), ("a\x00b:c.hta", "a_b_c.hta"),
+                           ("..", "file"), ("", "file"), (None, "file")):
+            self.assertEqual(mr.safe_name(name), want)
+            self.assertEqual(mm.safe_name(name), "input_" + want)
+
     def test_indicators_cover_inner_files_once(self):
         got = mr.indicators(REPORT)
         self.assertEqual(got, [("hash", "bb" * 32), ("url", "http://example.com/a.exe"),

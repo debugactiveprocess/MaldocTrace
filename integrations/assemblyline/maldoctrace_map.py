@@ -1,5 +1,7 @@
 """Map a MaldocTrace JSON report to Assemblyline terms: sections with their
 tags and heuristics. No Assemblyline import, so it is tested on its own."""
+import re
+
 
 # MaldocTrace indicator type -> Assemblyline tag type.
 TAGS = {
@@ -10,6 +12,12 @@ TAGS = {
 }
 
 HEUR_MALICIOUS, HEUR_SUSPICIOUS, HEUR_COMMAND, HEUR_PAYLOAD = 1, 2, 3, 4
+
+
+def safe_name(name):
+    """The file name with no directory and no special character."""
+    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return "input_" + (re.sub(r"[^\w. -]", "_", base)[-100:].strip(" .") or "file")
 
 
 def walk(report, path=""):

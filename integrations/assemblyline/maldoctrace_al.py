@@ -7,6 +7,7 @@ services analyse them too. Nothing is executed and nothing is fetched.
 """
 import json
 import os
+import shutil
 
 import maldoctrace
 from assemblyline_v4_service.common.base import ServiceBase
@@ -31,7 +32,11 @@ class MaldocTrace(ServiceBase):
         dump = os.path.join(self.working_directory, "payloads")
         extra = ["--dump-payloads", dump] if request.get_param("extract_payloads") else []
         try:
-            report = maldoctrace.analyze(request.file_path, timeout="%ds" % timeout, passwords=passwords, extra_args=extra)
+            # Assemblyline holds the file under its hash; a script is recognised
+            # by its extension too, so it is analysed under its own name.
+            path = os.path.join(self.working_directory, mm.safe_name(request.file_name))
+            shutil.copyfile(request.file_path, path)
+            report = maldoctrace.analyze(path, timeout="%ds" % timeout, passwords=passwords, extra_args=extra)
         except Exception as e:
             self.log.warning("maldoctrace failed on %s: %s", request.sha256, e)
             result.add_section(ResultSection("MaldocTrace could not analyse the file", body=str(e)))

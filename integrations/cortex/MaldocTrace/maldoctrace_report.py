@@ -1,5 +1,6 @@
 """Turn a MaldocTrace JSON report into what Cortex shows: a short report,
 taxonomies and observables. No Cortex import, so it is tested on its own."""
+import re
 
 LEVELS = {"malicious": "malicious", "suspicious": "suspicious", "clean": "safe"}
 
@@ -13,6 +14,12 @@ DATA_TYPES = {
     "user_agent": "user-agent",
     "path": "filename",
 }
+
+
+def safe_name(name):
+    """The file name with no directory and no special character."""
+    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return re.sub(r"[^\w. -]", "_", base)[-100:].strip(" .") or "file"
 
 
 def walk(report):

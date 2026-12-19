@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Cortex analyzer and Assemblyline service: the file is analysed under its own name instead of the random name or hash the platform stores it under, so scripts (`.vbs`, `.js`...) are recognised by their extension.
+
 ## [1.1.0] - 2026-12-19
 
 JScript files, HTML applications and Windows Script Files are now emulated, recovered final stages are read for their malware configuration, and the analysis can run as a local HTTP service or from a container image. The JSON schema is 1.11.0; every new field is optional. On the full sample set (1,020 files) three verdicts go up and none goes down. On 503 recent files 14 go up and two go down: a bot-verification page that was `unknown` only because it did not parse as VBA, and a browser exploit in modern JavaScript, which the interpreter does not run and is now `unknown` (partial).

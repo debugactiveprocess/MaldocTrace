@@ -33,12 +33,16 @@ class MaldocTraceAnalyzer(Analyzer):
             return self.analyze_remote(path, name)
         import maldoctrace  # the wheel carries the binary
 
-        return maldoctrace.analyze(path, timeout="%ds" % self.timeout, passwords=self.passwords)
+        # The job holds the file under a random name; a script is recognised by
+        # its extension too, so it is analysed under its own name.
+        with open(path, "rb") as f:
+            return maldoctrace.analyze_bytes(f.read(), name=mr.safe_name(name), timeout="%ds" % self.timeout,
+                                             passwords=self.passwords)
 
     def analyze_remote(self, path, name):
         if not self.service_url.lower().startswith(("http://", "https://")):
             self.error("service_url must start with http:// or https://")
-        query = [("name", os.path.basename(name or "input")), ("timeout", "%ds" % self.timeout)]
+        query = [("name", mr.safe_name(name)), ("timeout", "%ds" % self.timeout)]
         query += [("password", p) for p in self.passwords]
         url = self.service_url + "/analyze?" + urllib.parse.urlencode(query)
         with open(path, "rb") as f:
