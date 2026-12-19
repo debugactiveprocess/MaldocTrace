@@ -234,6 +234,20 @@ func recoverScriptEvent(r *report.Report, e report.Event, src report.Source, eve
 		Method: e.Method, Arguments: e.Arguments, Source: src, CallChain: e.CallChain,
 		Execution: "not_executed", EvidenceIDs: []string{eventID},
 	}
+	if engine := e.Extra["engine"]; engine != "" {
+		// Code a JScript built and ran itself (eval, Function): the
+		// interpreter followed it, and the code is a payload of its own
+		// unless it is written as it stands in the script.
+		c.Engine, c.Execution = engine, "emulated"
+		if code := arg(0); e.Extra["in_source"] != "true" {
+			sum := sha256.Sum256([]byte(code))
+			r.DecodedPayloads = append(r.DecodedPayloads, report.DecodedPayload{
+				ID: fmt.Sprintf("payload-%d", len(r.DecodedPayloads)+1), Kind: lang + " run by " + e.Method,
+				Category: "script", Language: lang, Content: code, Raw: []byte(code), Encoding: []string{}, DerivedFrom: eventID,
+				SHA256: hex.EncodeToString(sum[:]), Size: len(code), Status: "decoded", Depth: 1,
+			})
+		}
+	}
 	switch e.Type {
 	case "script_run":
 		c.Function = arg(0)
@@ -406,6 +420,8 @@ func finalizeReport(r *report.Report) {
 			r.Commands[i].Attack = attack.ForCommand(r.Commands[i].CommandLine, r.Commands[i].Receiver)
 		}
 	}
+	extractMalwareConfigs(r)
+	payloadSimilarity(r)
 	computeVerdict(r)
 	r.Chain = buildChain(r)
 }

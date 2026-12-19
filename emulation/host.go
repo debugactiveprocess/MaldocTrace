@@ -61,6 +61,8 @@ type Host struct {
 	// Files and folders created during the run (see vfs.go).
 	vfiles map[string]bool
 	vdirs  map[string]bool
+	// envVars holds the environment variables the script set.
+	envVars map[string]string
 	// eventLimitNoted is set once MaxEvents is reached.
 	eventLimitNoted bool
 }
@@ -139,7 +141,7 @@ const maxKeyEvents = 2000
 var keyEvent = map[string]bool{
 	"wscript_shell_run": true, "wscript_shell_exec": true, "shell": true, "shell_execute": true,
 	"wmi_process_create": true, "file_close": true, "file_write": true, "http_open": true, "http_send": true,
-	"script_add_code": true, "script_execute_statement": true, "api_call": true, "vba_code_write": true,
+	"script_add_code": true, "script_execute_statement": true, "script_eval": true, "api_call": true, "vba_code_write": true,
 }
 
 // Note implements runtime.Host.

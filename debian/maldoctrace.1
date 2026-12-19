@@ -20,6 +20,26 @@ maldoctrace \- analyze malicious Office documents by emulating VBA and Excel 4.0
 .B \-\-recursive
 .RI [ options ]
 .br
+.B maldoctrace cluster
+.IR reports ...
+.RB [ \-\-distance
+.IR N ]
+.RB [ \-\-payloads ]
+.RB [ \-\-format
+.IR text|json ]
+.br
+.B maldoctrace serve
+.RB [ \-\-listen
+.IR address ]
+.RB [ \-\-timeout
+.IR duration ]
+.RB [ \-\-max\-size
+.IR MiB ]
+.RB [ \-\-workers
+.IR N ]
+.RB [ \-\-queue
+.IR N ]
+.br
 .B maldoctrace version
 .SH DESCRIPTION
 .B maldoctrace
@@ -49,6 +69,20 @@ overwrites existing files.
 .TP
 .B analyze
 Extract, deobfuscate and emulate the macros and print a report.
+.TP
+.B cluster
+Group JSON reports (files of one report, JSON Lines, or \- for standard
+input) whose code has the same or a near code similarity hash.
+.B \-\-distance
+is the number of simhash bits that may differ (default 6);
+.B \-\-payloads
+also compares recovered scripts.
+.TP
+.B serve
+Answer analysis requests over HTTP: POST /analyze with the file as the body
+or as a multipart "file" field, GET /health. Listens on 127.0.0.1:8080 by
+default. When the environment variable MALDOCTRACE_TOKEN is set, requests
+must carry it as a bearer token.
 .TP
 .B version
 Print the version and the JSON report schema version.

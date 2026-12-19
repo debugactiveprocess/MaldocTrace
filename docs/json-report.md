@@ -14,11 +14,15 @@
 | `commands` | Recovered command lines and in-memory payload sinks, with receiver, source location, call chain, evidence IDs and `attack` (the ATT&CK techniques the command line uses). |
 | `decryption` | For encrypted documents: the scheme, whether it was decrypted, and the password that worked (or why it could not be opened). |
 | `decoded_payloads` | Decoded PowerShell, scripts, shellcode buffers and certutil outputs. Each payload has its raw and normalized content, encoding chain, sha256, file type, profile facts (API hashes, stager configuration, PE imports) and provenance. |
-| `script_calls` | Script-engine invocations (`ScriptControl.Run/Eval/ExecuteStatement`). |
+| `script_calls` | Script-engine invocations (`ScriptControl.Run/Eval/ExecuteStatement`), and code a JScript evaluates (`engine` `JScript eval`, `JScript Function`...; `execution` is `emulated` when the code was run). |
 | `indicators` | Deduplicated URLs, domains, IPs, paths, registry keys and commands, with every occurrence. `same_as` and `part_of` link an indicator to the command or payload it duplicates. |
 | `events` | Every simulated operation, with raw and resolved arguments. |
 | `decoded_strings` | Statically reconstructed strings, with location and reconstruction method. |
 | `artifacts` | Files written by the macro, with their hashes. A file the code downloads and saves has no content (the analysis makes no network request): its `file_type` is `downloaded file (content not fetched)`, its `sha256` is empty and a fact names the URL. |
+| `code_similarity` | The similarity hash of the input's own code (VBA modules and Excel 4.0 macro sheets together, or the script): `algorithm` (`mdt-code-1`), `hash` (equal for the same code under other names, strings and procedure order), `simhash` (64 bits, close for code that differs a little), `tokens`, `blocks` and `languages`. Each entry of `modules` and each script in `decoded_payloads` has its own `code_similarity`. Absent when there is too little code to compare (under 16 tokens). Since schema 1.11.0. |
+| `malware_configs` | The configuration of each recognised final stage: `family`, `confidence` (`high`, `medium`, `low`), `extractor`, `evidence_id` (the decoded payload) or `artifact` (the written file) it was read from, `endpoints` (`role`, `protocol`, `host`, `port`, `url`), `user_agent`, `keys`, `mutex`, `campaign_id`, `install_path`, `persistence`, `settings` and `notes`. The addresses are also in `indicators`, with discovery `malware_config`. Since schema 1.11.0. |
 | `diagnostics` | Analysis limitations, unsupported features and recovered internal errors. |
+
+Since schema 1.11.0 `format` can also be `jscript`, `hta`, `wsf` or `html`; events have the types `script_eval` (code evaluated by a script, with `language`, `engine` and `in_source` in `extra`) and `environ_write`; and `limits_hit` can name `JScriptMemory` and `JScriptHostData`.
 
 The text report omits indicators and diagnostics for readability. The JSON report always contains everything.

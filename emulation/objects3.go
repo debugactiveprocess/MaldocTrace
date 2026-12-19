@@ -20,6 +20,9 @@ func (o *httpReq) Get(name string) runtime.Value {
 		return runtime.VInt(200)
 	case "statustext":
 		return runtime.VString("OK")
+	case "readystate":
+		// The simulated request is complete as soon as it is sent.
+		return runtime.VInt(4)
 	case "responsetext":
 		if r, ok := o.h.fixtures.HTTPResponses[o.method+" "+o.url]; ok {
 			return runtime.VString(r.Body)

@@ -247,6 +247,23 @@ func (p *StepPool) extend() bool {
 	return true
 }
 
+// Take draws one step from the pool, extending an adaptive budget that
+// ran out while the run was still progressing. It returns false when the
+// budget is spent. It lets another interpreter (JScript) share the budget
+// and its rules.
+func (p *StepPool) Take() bool {
+	p.checkpoint()
+	if p.Used >= p.Max && !p.extend() {
+		return false
+	}
+	p.Used++
+	return true
+}
+
+// Grew records the size of a string or array built by the program, which
+// counts as progress for an adaptive budget.
+func (p *StepPool) Grew(n int) { p.grew(n) }
+
 // SetStepPool makes the interpreter draw its steps from pool as well.
 func (rt *Interp) SetStepPool(pool *StepPool) { rt.pool = pool }
 

@@ -1,0 +1,64 @@
+name: MaldocTrace
+version: $SERVICE_TAG
+description: >-
+  Static analysis of malicious documents and scripts with MaldocTrace: macros
+  (VBA, p-code, Excel 4.0) and scripts are emulated without running anything,
+  and the commands, payloads, dropped files and indicators they lead to are
+  reported. No network access is needed.
+
+# Assemblyline file types. Adjust to your deployment's identification rules.
+accepts: document/.*|code/(vbs|vbe|javascript|jscript|hta|wsf|wsc|batch|ps1)|shortcut/windows|archive/(zip|7-zip|iso|cab|rar)|text/.*
+rejects: empty|metadata/.*
+
+stage: CORE
+category: Static Analysis
+
+file_required: true
+timeout: 150
+enabled: true
+is_external: false
+privileged: false
+
+config:
+  # Analysis timeout handed to maldoctrace, in seconds (below the service timeout).
+  analysis_timeout: 120
+  # Largest number of recovered files added as extracted files.
+  max_extracted: 50
+
+submission_params:
+  - name: passwords
+    type: str
+    value: ""
+    default: ""
+  - name: extract_payloads
+    type: bool
+    value: true
+    default: true
+
+heuristics:
+  - heur_id: 1
+    name: Malicious document or script
+    score: 1000
+    filetype: ".*"
+    description: MaldocTrace verdict is malicious (the evidence is listed in the section).
+  - heur_id: 2
+    name: Suspicious document or script
+    score: 300
+    filetype: ".*"
+    description: MaldocTrace verdict is suspicious.
+  - heur_id: 3
+    name: Recovered command
+    score: 0
+    filetype: ".*"
+    description: A command line the document or script would run was recovered. The verdict heuristic carries the score.
+  - heur_id: 4
+    name: Decoded payload
+    score: 0
+    filetype: ".*"
+    description: An encoded or embedded payload was decoded. The verdict heuristic carries the score.
+
+docker_config:
+  image: ${REGISTRY}debugactiveprocess/assemblyline-service-maldoctrace:$SERVICE_TAG
+  cpu_cores: 1.0
+  ram_mb: 1024
+  allow_internet_access: false

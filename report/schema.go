@@ -2,10 +2,13 @@
 // renderer for analysis results.
 package report
 
-import "github.com/debugactiveprocess/MaldocTrace/vba/runtime"
+import (
+	"github.com/debugactiveprocess/MaldocTrace/malconf"
+	"github.com/debugactiveprocess/MaldocTrace/vba/runtime"
+)
 
 // SchemaVersion is the version of the JSON schema emitted by this tool.
-const SchemaVersion = "1.10.0"
+const SchemaVersion = "1.11.0"
 
 // MethodVBEWrite prefixes the Method of decoded strings that are VBA source
 // written through the VBE at run time (CodeModule.ReplaceLine, InsertLines,
@@ -80,9 +83,44 @@ type Report struct {
 	Shortcut *Shortcut `json:"shortcut,omitempty"`
 	// PDF describes a PDF input: its objects, encryption and the actions
 	// that run on their own.
-	PDF        *PDFDocument `json:"pdf,omitempty"`
-	DurationMs int64        `json:"duration_ms"`
-	Stats      Stats        `json:"stats"`
+	PDF *PDFDocument `json:"pdf,omitempty"`
+	// CodeSimilarity is the similarity hash of the input's own code: its
+	// VBA modules and Excel 4.0 macro sheets together, or the script.
+	CodeSimilarity *CodeSimilarity `json:"code_similarity,omitempty"`
+	// MalwareConfigs are the configurations read from recovered final
+	// stages of known families: addresses, keys, persistence.
+	MalwareConfigs []MalwareConfig `json:"malware_configs,omitempty"`
+	DurationMs     int64           `json:"duration_ms"`
+	Stats          Stats           `json:"stats"`
+}
+
+// MalwareConfig is the configuration of one recognised stage. EvidenceID
+// names the decoded payload it was read from; Artifact the written file.
+type MalwareConfig struct {
+	EvidenceID string `json:"evidence_id,omitempty"`
+	Artifact   string `json:"artifact,omitempty"`
+	malconf.Config
+}
+
+// CodeSimilarity is a hash of code after normalisation (comments and
+// layout dropped, literals and constant expressions replaced, identifiers
+// renamed, declarations and unused literal assignments removed, procedure
+// order ignored). It stays the same across the random names, split strings
+// and junk code a builder gives each sample, so it groups the samples of
+// one campaign or builder.
+type CodeSimilarity struct {
+	// Algorithm names the normalisation; hashes compare only within it.
+	Algorithm string `json:"algorithm"`
+	// Hash (SHA-256, hex) is equal when the normalised code is the same.
+	Hash string `json:"hash"`
+	// SimHash (64 bits, hex) is near, in differing bits, for code that
+	// differs in a few statements: 0 is the same code, unrelated code is
+	// around 32.
+	SimHash string `json:"simhash"`
+	// Tokens and Blocks (procedures) count the code hashed.
+	Tokens    int      `json:"tokens"`
+	Blocks    int      `json:"blocks"`
+	Languages []string `json:"languages,omitempty"`
 }
 
 // Layer is one step of the execution chain.
@@ -170,6 +208,8 @@ type Module struct {
 	// PCodeSource holds that rebuilt code.
 	FromPCode   bool   `json:"from_pcode,omitempty"`
 	PCodeSource string `json:"pcode_source,omitempty"`
+	// Similarity is the similarity hash of this module's code alone.
+	Similarity *CodeSimilarity `json:"code_similarity,omitempty"`
 }
 
 // EntryPoint is an auto-executable procedure.

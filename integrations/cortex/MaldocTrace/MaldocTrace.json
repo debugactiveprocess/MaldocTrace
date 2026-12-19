@@ -1,0 +1,57 @@
+{
+  "name": "MaldocTrace",
+  "version": "1.0",
+  "author": "MaldocTrace project",
+  "url": "https://github.com/debugactiveprocess/MaldocTrace",
+  "license": "Apache-2.0",
+  "description": "Static analysis of malicious documents and scripts (Office, RTF, PDF, OneNote, LNK, VBS/JS/HTA, archives, emails): verdict, recovered commands and payloads, indicators and ATT&CK techniques. Nothing is executed and no network request is made.",
+  "dataTypeList": ["file"],
+  "baseConfig": "MaldocTrace",
+  "command": "MaldocTrace/maldoctrace_analyzer.py",
+  "config": {
+    "check_tlp": false,
+    "max_tlp": 3,
+    "check_pap": false,
+    "max_pap": 3,
+    "auto_extract": false
+  },
+  "configurationItems": [
+    {
+      "name": "service_url",
+      "description": "URL of a running 'maldoctrace serve' (for example http://127.0.0.1:8080). Leave empty to run the maldoctrace binary installed with the Python package.",
+      "type": "string",
+      "multi": false,
+      "required": false
+    },
+    {
+      "name": "service_token",
+      "description": "Bearer token of the service, when it was started with MALDOCTRACE_TOKEN.",
+      "type": "string",
+      "multi": false,
+      "required": false
+    },
+    {
+      "name": "timeout",
+      "description": "Analysis timeout in seconds.",
+      "type": "number",
+      "multi": false,
+      "required": false,
+      "defaultValue": 120
+    },
+    {
+      "name": "passwords",
+      "description": "Extra passwords to try on encrypted documents and archives.",
+      "type": "string",
+      "multi": true,
+      "required": false
+    },
+    {
+      "name": "max_artifacts",
+      "description": "Largest number of indicators returned as observables.",
+      "type": "number",
+      "multi": false,
+      "required": false,
+      "defaultValue": 100
+    }
+  ]
+}

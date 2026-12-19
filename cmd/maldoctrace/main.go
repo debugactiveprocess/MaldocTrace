@@ -20,6 +20,8 @@ Usage:
   maldocTrace extract <file> --out <dir> [--force]
   maldocTrace analyze <file> [--format text|json|jsonl|stix|misp] [--timeout 30s] [--max-steps N] [--input-format vba] [--show-strings] [--dump-payloads DIR] [--password PW]... [--fail-on suspicious|malicious] [--pcode]
   maldocTrace analyze <dir> --recursive [--format jsonl] [--workers N] [--fail-on suspicious|malicious]
+  maldocTrace cluster <reports.json|reports.jsonl|->... [--distance N] [--payloads] [--format text|json]
+  maldocTrace serve [--listen 127.0.0.1:8080] [--timeout 120s] [--max-size 64] [--workers N] [--queue N]
   maldocTrace version
 
 Exit codes:
@@ -45,6 +47,10 @@ func main() {
 		err = runExtract(os.Args[2:])
 	case "analyze":
 		err = runAnalyze(os.Args[2:])
+	case "cluster":
+		err = runCluster(os.Args[2:])
+	case "serve":
+		err = runServe(os.Args[2:])
 	case "help", "-h", "--help":
 		fmt.Print(usageText)
 		os.Exit(0)
