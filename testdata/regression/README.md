@@ -13,15 +13,23 @@ Real samples never go in here — every input is hand-written or neutralised.
 
 ## Adding an input
 
-1. Drop the file in this directory, named after the technique
-   (`rtf_equation_destination_junk.rtf`).
-2. Generate its golden file:
+1. Add the file, named after the technique
+   (`rtf_equation_destination_junk.rtf`). A text input is written by hand in
+   this directory. A binary one (a workbook, a shortcut, a ZIP) is built by a
+   function in `corpusInputs` (`regression_inputs_test.go`), so that what is
+   in it can be reviewed; the test checks that the committed file is what the
+   function builds.
+2. Add the name to `corpusShows` (`regression_corpus_test.go`) with what its
+   golden file must hold: the finding, command or address that only appears
+   when the technique is handled.
+3. Generate the files:
 
    ```
+   go test -run TestRegressionInputs -update .
    go test -run TestRegressionCorpus -update .
    ```
 
-3. Read the new `.golden.json` and check that it is the result you expect.
+4. Read the new `.golden.json` and check that it is the result you expect.
    A wrong golden file freezes a wrong behaviour.
 
 The input has to exercise the technique it is named after: check that the

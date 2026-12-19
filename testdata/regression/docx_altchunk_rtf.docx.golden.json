@@ -1,0 +1,44 @@
+{
+  "verdict": "malicious",
+  "risk_score": 75,
+  "status": "complete",
+  "format": "ooxml",
+  "macros": "absent",
+  "static_findings": [
+    "altchunk"
+  ],
+  "commands": [],
+  "decoded_payloads": [],
+  "artifacts": [
+    {
+      "path": "word/chunk.rtf",
+      "file_type": "RTF document",
+      "sha256": "4bc56d556de7d7070642d61e33cb98ccd3ca82223fe0f42e878fccd49f494f70"
+    }
+  ],
+  "indicators": [],
+  "children": [
+    {
+      "source": "embedded_object",
+      "name": "word/chunk.rtf",
+      "report": {
+        "verdict": "malicious",
+        "risk_score": 60,
+        "status": "complete",
+        "format": "rtf",
+        "macros": "absent",
+        "static_findings": [
+          "template_injection"
+        ],
+        "commands": [],
+        "decoded_payloads": [],
+        "artifacts": [],
+        "indicators": [
+          "domain example.org",
+          "url http://example.org/t.dotm"
+        ],
+        "children": []
+      }
+    }
+  ]
+}

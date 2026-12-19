@@ -64,6 +64,8 @@ attack/            MITRE ATT&CK mapping of findings and commands
 go test ./...
 ```
 
+`TestRegressionCorpus` compares the report of each synthetic input in [testdata/regression](../testdata/regression/README.md) with its golden file. `tools/compare_verdicts.py` compares two binaries on a private collection of samples; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 Regression tests that use real samples look for them in `samples/` and are skipped when that folder is missing. The samples are not distributed. The pipeline is fuzzed:
 
 ```bash

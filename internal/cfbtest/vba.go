@@ -51,6 +51,13 @@ func u16le(s string) []byte {
 // streams, _VBA_PROJECT and PROJECT) under prefix ("" or "Macros/"), with
 // one procedural module per entry of modules (name -> source).
 func VBAProject(prefix string, modules map[string]string) []Stream {
+	return VBAProjectPCode(prefix, modules, nil)
+}
+
+// VBAProjectPCode is VBAProject with compiled code: the bytes of
+// pcode[name] go before the compressed source of that module, where Office
+// keeps its p-code.
+func VBAProjectPCode(prefix string, modules map[string]string, pcode map[string][]byte) []Stream {
 	var names []string
 	for n := range modules {
 		names = append(names, n)
@@ -87,12 +94,12 @@ func VBAProject(prefix string, modules map[string]string) []Stream {
 		dir = append(dir, rec(0x0032, u16le(n))...)
 		dir = append(dir, rec(0x001C, nil)...)
 		dir = append(dir, rec(0x0048, nil)...)
-		dir = append(dir, rec(0x0031, u32(0))...)
+		dir = append(dir, rec(0x0031, u32(uint32(len(pcode[n]))))...)
 		dir = append(dir, rec(0x001E, u32(0))...)
 		dir = append(dir, rec(0x002C, u16(0xFFFF))...)
 		dir = append(dir, rec(0x0021, nil)...)
 		dir = append(dir, rec(0x002B, nil)...)
-		streams = append(streams, Stream{Name: prefix + "VBA/" + n, Data: CompressOVBA([]byte(modules[n]))})
+		streams = append(streams, Stream{Name: prefix + "VBA/" + n, Data: Cat(pcode[n], CompressOVBA([]byte(modules[n])))})
 	}
 	dir = append(dir, rec(0x0010, nil)...)
 	project := "ID=\"{00000000-0000-0000-0000-000000000000}\"\r\n"
