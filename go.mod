@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/ulikunitz/xz v0.5.17
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (
