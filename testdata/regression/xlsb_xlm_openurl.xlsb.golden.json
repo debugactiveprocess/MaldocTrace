@@ -1,0 +1,22 @@
+{
+  "verdict": "malicious",
+  "risk_score": 100,
+  "status": "complete",
+  "format": "ooxml",
+  "macros": "present",
+  "static_findings": [
+    "hidden_macrosheet",
+    "xlm_auto_open"
+  ],
+  "commands": [
+    "C:\\Test\\test.exe"
+  ],
+  "decoded_payloads": [],
+  "artifacts": [],
+  "indicators": [
+    "domain example.org",
+    "path C:\\Test\\test.exe",
+    "url http://example.org/1000.png"
+  ],
+  "children": []
+}

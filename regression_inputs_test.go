@@ -57,6 +57,19 @@ var corpusInputs = map[string]func() []byte{
 			{Row: 1, Col: 0, Rgce: cfbtest.PtgFuncVar(0, 54)},                                                                 // HALT
 		})
 	},
+	// An Excel 4.0 macro in a binary workbook, with blank cells between the
+	// Auto_Open cell and the formulas and between the formulas.
+	"xlsb_xlm_openurl.xlsb": func() []byte {
+		p := cfbtest.BinaryWorkbookParts("Macro1", 787, "http://example.org/", []cfbtest.Formula12{
+			{Row: 902, Rgce: cfbtest.Cat(cfbtest.PtgStr12("URLMon"), cfbtest.PtgStr12("URLDownloadToFileA"), cfbtest.PtgStr12("JJCCJJ"), cfbtest.PtgInt(0),
+				cfbtest.PtgRef3d12(0, 0, 0), cfbtest.PtgInt(1000), cfbtest.PtgInt(2000), cfbtest.PtgFunc(464), cfbtest.PtgConcat,
+				cfbtest.PtgStr12(".png"), cfbtest.PtgConcat, cfbtest.PtgStr12(`C:\Test\test.exe`), cfbtest.PtgInt(0), cfbtest.PtgInt(0), cfbtest.PtgFuncVar(8, 150))},
+			{Row: 910, Rgce: cfbtest.Cat(cfbtest.PtgStr12("URL"), cfbtest.PtgStr12("OpenURL"), cfbtest.PtgStr12("JJCCJ"),
+				cfbtest.PtgInt(0), cfbtest.PtgInt(0), cfbtest.PtgStr12(`C:\Test\test.exe`), cfbtest.PtgInt(0), cfbtest.PtgFuncVar(7, 150))},
+			{Row: 911, Rgce: cfbtest.PtgFuncVar(0, 54)}, // HALT
+		})
+		return storedZip(p...)
+	},
 	// A macro whose source was replaced by a harmless one while the
 	// compiled code still holds the command. The p-code is only its string
 	// literals, enough for the detection and not for the decompiler.

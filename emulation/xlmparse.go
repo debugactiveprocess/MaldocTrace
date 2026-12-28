@@ -27,8 +27,9 @@ type (
 		area           bool
 	}
 	xCall struct {
-		name string
-		args []xNode
+		name  string
+		args  []xNode
+		macro *xRef // the cell called, for Sheet!A1()
 	}
 	xUnary struct {
 		op string
@@ -235,7 +236,7 @@ func (ps *xParser) primary() xNode {
 		if !ps.eat("!") {
 			ps.fail("missing ! after sheet name")
 		}
-		return ps.ref(sheet)
+		return ps.refOrCall(sheet)
 	case c >= '0' && c <= '9' || c == '.':
 		start := ps.p
 		for ps.p < len(ps.s) && (ps.s[ps.p] >= '0' && ps.s[ps.p] <= '9' || ps.s[ps.p] == '.') {
@@ -271,7 +272,7 @@ func (ps *xParser) primary() xNode {
 		word := ps.s[start:ps.p]
 		if ps.p < len(ps.s) && ps.s[ps.p] == '!' {
 			ps.p++
-			return ps.ref(word)
+			return ps.refOrCall(word)
 		}
 		if ps.p < len(ps.s) && ps.s[ps.p] == '(' {
 			ps.p++
@@ -292,6 +293,18 @@ func (ps *xParser) primary() xNode {
 	}
 	ps.fail(fmt.Sprintf("unexpected %q", c))
 	return nil
+}
+
+// refOrCall reads what follows "Sheet!": a reference, or a call of the macro
+// that starts at that cell (Sheet!A1()).
+func (ps *xParser) refOrCall(sheet string) xNode {
+	start := ps.p
+	if r, c, ok := ps.cellToken(); ok && ps.p < len(ps.s) && ps.s[ps.p] == '(' {
+		ps.p++
+		return xCall{name: strings.ToUpper(ps.s[start : ps.p-1]), args: ps.args(), macro: &xRef{sheet: sheet, r1: r, c1: c, r2: r, c2: c}}
+	}
+	ps.p = start
+	return ps.ref(sheet)
 }
 
 func (ps *xParser) args() []xNode {

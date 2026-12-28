@@ -93,6 +93,7 @@ func ParseCellRef(s string) (row, col int, ok bool) {
 // extractXLSX reads sheets, macro sheets and defined names of an OOXML
 // workbook (xl/workbook.xml and its relationships).
 func extractXLSX(read func(string) []byte, res *Result) {
+	extractXLSB(read, res)
 	wb := read("xl/workbook.xml")
 	if wb == nil {
 		return
@@ -165,9 +166,6 @@ func extractXLSX(read func(string) []byte, res *Result) {
 		}
 	}
 	res.Names = append(res.Names, names...)
-	if read("xl/workbook.bin") != nil {
-		res.addDiag("warning", "xlsb", "binary workbook (.xlsb) sheets are not parsed")
-	}
 }
 
 func readSharedStrings(b []byte) []string {

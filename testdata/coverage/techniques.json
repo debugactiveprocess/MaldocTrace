@@ -91,6 +91,20 @@
   },
   {
     "category": "format",
+    "technique": "Excel binary workbooks (.xlsb): sheets, defined names and Excel 4.0 macro sheets read from BIFF12 records, also when the file has another extension",
+    "since": "1.2.0",
+    "tests": [
+      "./extractor:TestXLSBMacroSheet",
+      "./extractor:TestXLSBTokens",
+      "./extractor:TestXLSBExternalDDE",
+      ".:TestRegressionCorpus"
+    ],
+    "corpus": [
+      "xlsb_xlm_openurl.xlsb"
+    ]
+  },
+  {
+    "category": "format",
     "technique": "SYLK (.slk) files rebuilt as Excel 4.0 macro sheets with their Auto_Open name and emulated",
     "since": "0.4.0",
     "tests": [

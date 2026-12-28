@@ -5,8 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Excel binary workbooks** (`.xlsb`): sheets, cell values, defined names and Excel 4.0 macro sheets are read from their BIFF12 records, and the macros are emulated like those of `.xls` and `.xlsm`. DDE links are reported. These workbooks, also when renamed to `.xlsx`, were reported `clean` with their macro sheet unread.
+- `OpenURL` and `FileProtocolHandler` of `url.dll`, called from an Excel 4.0 macro, are reported as commands.
+
 ### Fixed
 
+- Excel 4.0 macros: execution passes over blank cells, as in Excel. It stopped at the first one, so a macro with a gap after its `Auto_Open` cell was not run.
+- Excel 4.0 macros: a cell called as a function (`=G9()`, `=Sheet2!A5()`) runs the macro that starts there, and a name declared without a value is `#NAME?` instead of a parse error.
+- Excel 4.0 formulas in `.xls`: 90 more functions with a fixed number of arguments are decompiled, among them `WHILE` and `GET.WORKSPACE`.
 - Cortex analyzer and Assemblyline service: the file is analysed under its own name instead of the random name or hash the platform stores it under, so scripts (`.vbs`, `.js`...) are recognised by their extension.
 
 ## [1.1.0] - 2026-12-19

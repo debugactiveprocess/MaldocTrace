@@ -12,7 +12,7 @@ import (
 )
 
 func TestFtabTable(t *testing.T) {
-	if len(ftab) != 380 || ftab[379] != "RTD" || ftab[110] != "EXEC" || ftab[150] != "CALL" {
+	if len(ftab) != 485 || ftab[379] != "RTD" || ftab[110] != "EXEC" || ftab[150] != "CALL" || ftab[380] != "CUBEVALUE" || ftab[464] != "RANDBETWEEN" {
 		t.Fatalf("ftab has %d entries, [110]=%s [150]=%s", len(ftab), ftab[110], ftab[150])
 	}
 	for idx, want := range map[int]string{0x8000 | 96: "FORMULA", 0x8000 | 118: "ALERT", 0x8000 | 383: "WORKBOOK.HIDE", 53: "GOTO", 0x8000 | 9999: "CE_9999", 202: "FUNC_202"} {

@@ -189,10 +189,12 @@ func (e *xlmEngine) exhausted() bool {
 }
 
 // run executes formulas from p downward until HALT, RETURN with an empty
-// call stack, a blank cell or the step budget.
+// call stack, the last used cell of the column or the step budget. Excel
+// passes over blank cells, so macros put gaps between their formulas.
 func (e *xlmEngine) run(p xlmPos) {
 	e.halt, e.ret, e.jump = false, false, nil
 	e.frames, e.loops = nil, nil
+	blanks := 0
 	for !e.halt {
 		if e.exhausted() {
 			e.h.Note("XLM: execution budget exhausted at " + p.s.name + "!" + extractor.CellName(p.r, p.c))
@@ -200,7 +202,16 @@ func (e *xlmEngine) run(p xlmPos) {
 		}
 		cell := p.s.get(p.r, p.c)
 		if cell == nil || (cell.formula == "" && cell.v.Kind == runtime.KindEmpty) {
-			// A blank cell ends the macro, or returns from a subroutine.
+			if p.r < p.s.lastRow[p.c] {
+				// Long gaps use the budget too, at a lower rate.
+				if blanks++; blanks%64 == 0 {
+					e.steps++
+				}
+				p.r++
+				continue
+			}
+			// The end of the column ends the macro, or returns from a
+			// subroutine.
 			if len(e.frames) == 0 {
 				return
 			}
@@ -332,6 +343,9 @@ func (e *xlmEngine) name(n string) xv {
 	}
 	for _, d := range e.h.workbook().names {
 		if strings.EqualFold(d.Name, n) {
+			if d.Formula == "=" { // declared without a value
+				return xv{v: xlError("#NAME?")}
+			}
 			return e.evalFormula(d.Formula)
 		}
 	}
@@ -580,6 +594,12 @@ func workspaceInfo(n int) runtime.Value {
 
 func (e *xlmEngine) call(c xCall) xv {
 	val := func(v runtime.Value) xv { return xv{v: v} }
+	if c.macro != nil {
+		if s := e.sheetOf(c.macro.sheet); s != nil {
+			return e.callMacro(xlmPos{s: s, r: c.macro.r1, c: c.macro.c1})
+		}
+		return val(xlError("#REF!"))
+	}
 	str := func(i int) string { return text(e.arg(c, i)) }
 	switch c.name {
 	// --- control flow ---
@@ -851,13 +871,25 @@ func (e *xlmEngine) call(c xCall) xv {
 		return val(e.api(c, reg, e.evalArgs(c, 0)))
 	}
 	// A defined name pointing to a macro cell called as a function.
-	if p, ok := e.namedMacro(c.name); ok && len(e.frames) < 256 {
-		e.frames = append(e.frames, xlmPos{s: e.cur.s, r: e.cur.r + 1, c: e.cur.c})
-		e.jump = &p
-		return val(runtime.VBool(true))
+	if p, ok := e.namedMacro(c.name); ok {
+		return e.callMacro(p)
+	}
+	// A cell called as a function: =A1() runs the macro that starts there.
+	if row, col, ok := extractor.ParseCellRef(c.name); ok && e.cur.s != nil && row <= e.cur.s.lastRow[col] {
+		return e.callMacro(xlmPos{s: e.cur.s, r: row, c: col})
 	}
 	e.h.Note("XLM: unsupported function " + c.name + " at " + e.where())
 	return val(runtime.NewUnknown("unsupported XLM function " + c.name))
+}
+
+// callMacro runs the macro at p as a subroutine once the current formula is
+// evaluated. Its return value is not known at that point; TRUE stands for it.
+func (e *xlmEngine) callMacro(p xlmPos) xv {
+	if len(e.frames) < 256 {
+		e.frames = append(e.frames, xlmPos{s: e.cur.s, r: e.cur.r + 1, c: e.cur.c})
+		e.jump = &p
+	}
+	return xv{v: runtime.VBool(true)}
 }
 
 func (e *xlmEngine) namedMacro(name string) (xlmPos, bool) {
@@ -906,6 +938,10 @@ func (e *xlmEngine) api(c xCall, reg xlmReg, args []runtime.Value) runtime.Value
 		}
 		e.record("shell", reg.fn, c, []runtime.Value{cmd}, extra)
 		return runtime.VFloat(1)
+	case fn == "openurl" || strings.HasPrefix(fn, "fileprotocolhandler"):
+		// url.dll: (hwnd, hinst, file or URL, show), opened through the shell.
+		e.record("shell_execute", reg.fn, c, []runtime.Value{at(2)}, extra)
+		return runtime.VFloat(0)
 	case strings.HasPrefix(fn, "urldownloadtofile"):
 		extra["url"], extra["path"] = text(at(1)), text(at(2))
 		e.record("http_download", reg.fn, c, []runtime.Value{at(1), at(2)}, extra)

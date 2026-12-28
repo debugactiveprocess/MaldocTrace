@@ -65,6 +65,9 @@ type biffBook struct {
 	xti        [][3]int // supbook, itabFirst, itabLast
 	supbooks   []*biffSupBook
 	names      []biffName
+	// wide selects the BIFF12 (.xlsb) token layout: 32-bit rows and UTF-16
+	// strings without a flags byte.
+	wide bool
 }
 
 // extractBIFF parses the Workbook stream of an .xls file: sheet directory,
@@ -520,7 +523,7 @@ func quoteSheet(s string) string {
 	return s
 }
 
-func refText(rw, col uint16) string {
+func refText(rw int, col uint16) string {
 	c := int(col & 0x3FFF)
 	s := ""
 	if col&0x4000 == 0 {
@@ -530,7 +533,7 @@ func refText(rw, col uint16) string {
 	if col&0x8000 == 0 {
 		s += "$"
 	}
-	return s + strconv.Itoa(int(rw)+1)
+	return s + strconv.Itoa(rw+1)
 }
 
 func (b *biffBook) sheetForXTI(ixti int) string {
@@ -560,7 +563,8 @@ func (b *biffBook) nameX(ixti, idx int) string {
 	return "NAMEX_" + strconv.Itoa(idx)
 }
 
-// decompile converts BIFF8 parsed formula tokens (Rgce) to A1 formula text.
+// decompile converts parsed formula tokens (Rgce, BIFF8 or BIFF12) to A1
+// formula text.
 // ok is false when a token could not be decoded; the text then holds what
 // was rebuilt with a marker for the unknown part.
 func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
@@ -584,6 +588,18 @@ func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
 	binops := map[byte]string{0x03: "+", 0x04: "-", 0x05: "*", 0x06: "/", 0x07: "^", 0x08: "&", 0x09: "<", 0x0A: "<=", 0x0B: "=", 0x0C: ">=", 0x0D: ">", 0x0E: "<>", 0x0F: " ", 0x10: ",", 0x11: ":"}
 	need := func(p, n int) bool { return p+n <= len(rgce) }
 	u16 := func(p int) int { return int(binary.LittleEndian.Uint16(rgce[p:])) }
+	// rowAt reads a row index, rowLen bytes long.
+	rowLen := 2
+	rowAt := u16
+	if b.wide {
+		rowLen = 4
+		rowAt = func(p int) int { return int(binary.LittleEndian.Uint32(rgce[p:]) & 0xFFFFF) }
+	}
+	refLen, areaLen := rowLen+2, 2*rowLen+4
+	ref := func(p int) string { return refText(rowAt(p), uint16(u16(p+rowLen))) }
+	area := func(p int) string {
+		return refText(rowAt(p), uint16(u16(p+2*rowLen))) + ":" + refText(rowAt(p+rowLen), uint16(u16(p+2*rowLen+2)))
+	}
 	fail := func(p int, why string) (string, bool) {
 		st = append(st, fmt.Sprintf("<%s at %d>", why, p))
 		return strings.Join(st, " "), false
@@ -617,8 +633,19 @@ func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
 			if !need(p, 2) {
 				return fail(p, "truncated")
 			}
-			s, n := xlStringNoCch(rgce[p+1:], int(rgce[p]))
-			p += 1 + n
+			var s string
+			if b.wide {
+				n := u16(p) * 2
+				if !need(p+2, n) {
+					return fail(p, "truncated")
+				}
+				s = utf16String(rgce[p+2 : p+2+n])
+				p += 2 + n
+			} else {
+				var n int
+				s, n = xlStringNoCch(rgce[p+1:], int(rgce[p]))
+				p += 1 + n
+			}
 			st = append(st, `"`+strings.ReplaceAll(s, `"`, `""`)+`"`)
 		case 0x19: // PtgAttr
 			if !need(p, 3) {
@@ -659,6 +686,9 @@ func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
 			p += 8
 		case 0x20: // PtgArray: values follow the formula; not rebuilt
 			p += 7
+			if b.wide {
+				p += 7
+			}
 			st = append(st, "{array}")
 		case 0x21: // PtgFunc
 			if !need(p, 2) {
@@ -696,35 +726,40 @@ func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
 				st = append(st, "NAME_"+strconv.Itoa(idx))
 			}
 		case 0x24: // PtgRef
-			if !need(p, 4) {
+			if !need(p, refLen) {
 				return fail(p, "truncated")
 			}
-			st = append(st, refText(uint16(u16(p)), uint16(u16(p+2))))
-			p += 4
+			st = append(st, ref(p))
+			p += refLen
 		case 0x25: // PtgArea
-			if !need(p, 8) {
+			if !need(p, areaLen) {
 				return fail(p, "truncated")
 			}
-			st = append(st, refText(uint16(u16(p)), uint16(u16(p+4)))+":"+refText(uint16(u16(p+2)), uint16(u16(p+6))))
-			p += 8
+			st = append(st, area(p))
+			p += areaLen
 		case 0x26, 0x27, 0x28: // PtgMemArea, PtgMemErr, PtgMemNoMem
 			p += 6
 		case 0x29: // PtgMemFunc
 			p += 2
 		case 0x2A:
-			p += 4
+			p += refLen
 			st = append(st, "#REF!")
 		case 0x2B:
-			p += 8
+			p += areaLen
 			st = append(st, "#REF!")
 		case 0x2C: // PtgRefN (relative)
-			if !need(p, 4) {
+			if !need(p, refLen) {
 				return fail(p, "truncated")
 			}
-			st = append(st, fmt.Sprintf("R[%d]C[%d]", int16(u16(p)), int8(u16(p+2)&0xFF)))
-			p += 4
+			if b.wide {
+				// Offsets are stored modulo the sheet size (2^20 rows, 2^14 columns).
+				st = append(st, fmt.Sprintf("R[%d]C[%d]", int32(rowAt(p))<<12>>12, int16(u16(p+rowLen))<<2>>2))
+			} else {
+				st = append(st, fmt.Sprintf("R[%d]C[%d]", int16(u16(p)), int8(u16(p+2)&0xFF)))
+			}
+			p += refLen
 		case 0x2D:
-			p += 8
+			p += areaLen
 			st = append(st, "{relative area}")
 		case 0x39: // PtgNameX
 			if !need(p, 6) {
@@ -733,22 +768,22 @@ func (b *biffBook) decompile(rgce []byte, _ string) (string, bool) {
 			st = append(st, b.nameX(u16(p), int(binary.LittleEndian.Uint32(rgce[p+2:]))))
 			p += 6
 		case 0x3A: // PtgRef3d
-			if !need(p, 6) {
+			if !need(p, 2+refLen) {
 				return fail(p, "truncated")
 			}
-			st = append(st, b.sheetForXTI(u16(p))+"!"+refText(uint16(u16(p+2)), uint16(u16(p+4))))
-			p += 6
+			st = append(st, b.sheetForXTI(u16(p))+"!"+ref(p+2))
+			p += 2 + refLen
 		case 0x3B: // PtgArea3d
-			if !need(p, 10) {
+			if !need(p, 2+areaLen) {
 				return fail(p, "truncated")
 			}
-			st = append(st, b.sheetForXTI(u16(p))+"!"+refText(uint16(u16(p+2)), uint16(u16(p+6)))+":"+refText(uint16(u16(p+4)), uint16(u16(p+8))))
-			p += 10
+			st = append(st, b.sheetForXTI(u16(p))+"!"+area(p+2))
+			p += 2 + areaLen
 		case 0x3C:
-			p += 6
+			p += 2 + refLen
 			st = append(st, "#REF!")
 		case 0x3D:
-			p += 10
+			p += 2 + areaLen
 			st = append(st, "#REF!")
 		default:
 			return fail(p-1, fmt.Sprintf("token 0x%02X", t))

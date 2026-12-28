@@ -9,7 +9,7 @@ The full list of what MaldocTrace extracts, emulates and reports. For a short ov
 
   The report gives the scheme and the password that worked. When none works, it says so: the absence of macros then proves nothing.
 - **Excel 4.0 (XLM) macros**:
-  - macro sheets from `.xls` (BIFF8 formulas decompiled from parsed tokens, using the MS-XLS function tables) and `.xlsm`, including hidden and very hidden sheets;
+  - macro sheets from `.xls` (BIFF8 formulas decompiled from parsed tokens, using the MS-XLS function tables), `.xlsm` and `.xlsb` (BIFF12), including hidden and very hidden sheets;
   - an XLM interpreter that starts at `Auto_Open` (any name Excel would run). It follows `GOTO`, `RUN`, `IF`, `WHILE`/`FOR`/`NEXT`, `ON.TIME` and `RETURN`, and applies `FORMULA`/`FORMULA.FILL`/`SET.VALUE`/`SET.NAME`, so self-decoding macros rebuild their real code;
   - simulated `EXEC`, `CALL`, `REGISTER` and aliases (`URLDownloadToFileA`, `ShellExecuteA`, `WinExec`, `CreateProcessA`) and `FOPEN`/`FWRITE`. Anti-sandbox probes (`GET.WORKSPACE`, `GET.WINDOW`, `GET.CELL`) get plausible answers, flagged as simulated;
   - the formulas written at run time are listed as the deobfuscated macro.

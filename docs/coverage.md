@@ -3,7 +3,7 @@
 <!-- Generated from testdata/coverage/techniques.json by TestCoveragePage. Do not edit: change the catalogue and run
      go test -run TestCoveragePage -coverage-page . -->
 
-The 142 techniques MaldocTrace handles, the release that added each one and the tests that cover it. The page is generated from a catalogue that the test suite checks: a test that no longer exists, a release that is not in the changelog or a page that differs from the catalogue fails the build. 6 techniques have no test yet and say so; that number may only go down.
+The 143 techniques MaldocTrace handles, the release that added each one and the tests that cover it. The page is generated from a catalogue that the test suite checks: a test that no longer exists, a release that is not in the changelog or a page that differs from the catalogue fails the build. 6 techniques have no test yet and say so; that number may only go down.
 
 A test listed here exercises the technique; it does not prove every variant of it. Some tests need the private sample set and are skipped without it.
 
@@ -24,6 +24,7 @@ What can be opened, and what is looked for inside it.
 | Encrypted .xls workbooks (FILEPASS RC4 and RC4 CryptoAPI) opened with VelvetSweatshop, common passwords or --password; cells and macro sheets decrypted | 0.3.0 | `extractor: TestBIFFDecryption`<br>`extractor: TestBIFFUnknownPassword`<br>`.: TestRegressionCorpus`<br>corpus `xls_velvetsweatshop_xlm.xls` |
 | Encrypted OOXML files (EncryptionInfo/EncryptedPackage, ECMA-376 Standard and Agile) opened with the same password list | 0.3.0 | `extractor: TestOOXMLDecryption` |
 | Evasive Word formats decoded in memory: Word 2003 XML and MHT with an ActiveMime VBA project, Flat OPC rebuilt into an OOXML package | 0.4.0 | `.: TestWord2003XML`<br>`.: TestFlatOPC`<br>`.: TestMHTActiveMime` |
+| Excel binary workbooks (.xlsb): sheets, defined names and Excel 4.0 macro sheets read from BIFF12 records, also when the file has another extension | 1.2.0 | `extractor: TestXLSBMacroSheet`<br>`extractor: TestXLSBTokens`<br>`extractor: TestXLSBExternalDDE`<br>`.: TestRegressionCorpus`<br>corpus `xlsb_xlm_openurl.xlsb` |
 | SYLK (.slk) files rebuilt as Excel 4.0 macro sheets with their Auto_Open name and emulated | 0.4.0 | `.: TestSYLKMacroSheet` |
 | OneNote sections (.one): every embedded file extracted and classified by content (HTA, batch, scripts, documents; lure pictures skipped) | 0.4.0 | `.: TestOneNoteEmbeddedFiles` |
 | Emails (.eml MIME and Outlook .msg): headers, URLs from the bodies, attachments and attached messages analysed as child reports | 0.4.0 | `.: TestEMLAttachmentsAnalysed`<br>`.: TestMSGAttachments` |

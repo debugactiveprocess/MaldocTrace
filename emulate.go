@@ -227,7 +227,7 @@ func runEmulation(parent context.Context, res *extractor.Result, r *report.Repor
 
 	r.IOCs = dedupeIOCs(r.IOCs)
 	r.Stats = report.Stats{EventsRecorded: len(r.Events), IOCCount: len(r.IOCs), DecodedStringCount: len(r.Decoded)}
-	r.Coverage.FormatsSupported = []string{"doc", "docm", "dotm", "docx", "xls", "xlsm", "xlsx", "ppt", "pptm", "rtf", "vba text", "xlm (excel 4.0)", "word 2003 xml", "flat opc", "mht/activemime", "sylk", "iqy", "csv (dde)"}
+	r.Coverage.FormatsSupported = []string{"doc", "docm", "dotm", "docx", "xls", "xlsm", "xlsb", "xlsx", "ppt", "pptm", "rtf", "vba text", "xlm (excel 4.0)", "word 2003 xml", "flat opc", "mht/activemime", "sylk", "iqy", "csv (dde)"}
 	r.Coverage.SupportedFeatures = []string{
 		"Sub/Function", "Dim/Const", "If/Select", "For/ForEach/Do/While",
 		"Chr/ChrW/StrReverse/Replace/Split/Join/Mid/Left/Right/InStr",

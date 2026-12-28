@@ -110,6 +110,10 @@ func scanOOXML(data []byte, lim *Limits, res *Result) {
 			if b, err := zipPart(f, lim); err == nil {
 				scanExternalLinkXML(f.Name, b, res)
 			}
+		case strings.HasPrefix(name, "xl/externallinks/") && strings.HasSuffix(name, ".bin"):
+			if b, err := zipPart(f, lim); err == nil {
+				scanExternalLinkBin(f.Name, b, res)
+			}
 		}
 	}
 	if b := read("word/settings.xml"); b != nil {
@@ -378,11 +382,14 @@ func scanExternalLinkXML(part string, b []byte, res *Result) {
 			return
 		}
 		if t, ok := tok.(xml.StartElement); ok && t.Name.Local == "ddeLink" {
-			svc, topic := attr(t, "ddeService"), attr(t, "ddeTopic")
-			res.addExternal(ExternalRef{Kind: "dde", Severity: "high", Location: part, Target: svc + "|" + topic,
-				Detail: "Excel DDE link: starts " + svc + " with topic " + strconv.Quote(topic)})
+			addDDELink(part, attr(t, "ddeService"), attr(t, "ddeTopic"), res)
 		}
 	}
+}
+
+func addDDELink(part, svc, topic string, res *Result) {
+	res.addExternal(ExternalRef{Kind: "dde", Severity: "high", Location: part, Target: svc + "|" + topic,
+		Detail: "Excel DDE link: starts " + svc + " with topic " + strconv.Quote(topic)})
 }
 
 // ddeFormula matches Excel DDE formulas such as =cmd|' /c calc'!A0.

@@ -20,6 +20,7 @@ type xlCell struct {
 type xlSheet struct {
 	name, kind, vis string
 	cells           map[[2]int]*xlCell
+	lastRow         map[int]int // last used row of each column
 }
 
 type workbook struct {
@@ -37,6 +38,7 @@ func (h *Host) SetWorkbook(sheets []*extractor.Sheet, names []extractor.DefinedN
 		xs := &xlSheet{name: s.Name, kind: s.Kind, vis: s.Visibility, cells: map[[2]int]*xlCell{}}
 		for _, c := range s.Cells {
 			xs.cells[[2]int{c.Row, c.Col}] = &xlCell{v: cellValue(c), formula: c.Formula}
+			xs.used(c.Row, c.Col)
 		}
 		wb.sheets = append(wb.sheets, xs)
 	}
@@ -116,6 +118,13 @@ func (wb *workbook) active() *xlSheet {
 
 func (s *xlSheet) get(r, c int) *xlCell { return s.cells[[2]int{r, c}] }
 
+func (s *xlSheet) used(r, c int) {
+	if s.lastRow == nil {
+		s.lastRow = map[int]int{}
+	}
+	s.lastRow[c] = max(s.lastRow[c], r)
+}
+
 func (s *xlSheet) value(r, c int) runtime.Value {
 	if x := s.get(r, c); x != nil {
 		return x.v
@@ -134,6 +143,7 @@ func (s *xlSheet) set(r, c int, v runtime.Value, formula string) bool {
 		}
 		x = &xlCell{}
 		s.cells[[2]int{r, c}] = x
+		s.used(r, c)
 	}
 	x.v, x.formula = v, formula
 	return true
