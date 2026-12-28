@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Web version: a new release shows up on the first visit. The page came from the offline cache and stayed on the previous release until it was opened again, and that cache could be filled with old files.
+
 ## [1.2.0] - 2026-12-28
 
 Excel binary workbooks (`.xlsb`) are now read and their Excel 4.0 macros emulated. Before, these files, also when renamed to `.xlsx`, were reported `clean` with their macro sheet unread, so update if you analyse Excel files. Of 100 `.xlsb` files from MalwareBazaar, 97 go from `clean` to `malicious`, with their download and command recovered. On 1,022 other samples no verdict changes. The JSON schema stays at 1.11.0.

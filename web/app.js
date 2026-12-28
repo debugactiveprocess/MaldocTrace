@@ -493,6 +493,15 @@ function wire() {
   });
   startWorker();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // The page comes from the offline cache, so after a release it is still
+    // the old one until the new service worker takes over. Show the new page
+    // then, unless files were added: a reload would lose their reports.
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (items.length === 0) location.reload();
+        else $('engine-version').textContent += ' (new version available: reload the page)';
+      }, { once: true });
+    }
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }
