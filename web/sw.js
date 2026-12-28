@@ -9,7 +9,9 @@ const CACHE = 'maldoctrace-' + VERSION;
 const ASSETS = ['./', 'index.html', 'app.css', 'app.js', 'md5.js', 'worker.js', 'wasm_exec.js', 'maldoctrace.wasm', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // "reload" skips the browser's HTTP cache, which may still hold files of
+  // the previous release and would freeze them in the new cache.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
