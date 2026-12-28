@@ -42,6 +42,7 @@ jobs:
           - { pkg: ".", target: FuzzOneNote }
           - { pkg: "./extractor", target: FuzzRTF }
           - { pkg: "./extractor", target: FuzzBIFF }
+          - { pkg: "./extractor", target: FuzzXLSB }
           - { pkg: "./payload", target: FuzzDeobfuscateBatch }
           - { pkg: "./lnk", target: FuzzParse }
           - { pkg: "./pdf", target: FuzzParse }

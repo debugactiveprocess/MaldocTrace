@@ -73,6 +73,59 @@ func TestXLMControlFlow(t *testing.T) {
 	}
 }
 
+// Excel passes over blank cells, so an entry point may lie far above the
+// first formula. The end of the column ends the macro.
+func TestXLMBlankCells(t *testing.T) {
+	h := newXLMHost(map[string]string{
+		"A115": `=RUN(C1)`,
+		"A120": `=EXEC("main")`,
+		"C5":   `=EXEC("sub")`,
+	}, nil)
+	h.RunXLM(context.Background(), "M", "A1")
+	var cmds []string
+	for _, e := range h.Events() {
+		if e.Type == "shell" {
+			cmds = append(cmds, e.Arguments[0].Value)
+		}
+	}
+	if strings.Join(cmds, "|") != "sub|main" {
+		t.Fatalf("commands = %q, notes = %q", cmds, h.Notes())
+	}
+}
+
+// A loop over a long gap has to run out of budget, not hang.
+func TestXLMCellsCalledAsFunctions(t *testing.T) {
+	h := newXLMHost(map[string]string{
+		"A1": `=WAIT(NOW())=$G$9()`,
+		"A2": `=M!H5()`,
+		"A3": `=EXEC("last")=EMPTYNAME`,
+		"G9": `=EXEC("one")`,
+		"H5": `=EXEC("two")`,
+		"H6": `=RETURN()`,
+		"H7": `=EXEC("never")`,
+	}, nil)
+	wb := h.workbook()
+	wb.names = append(wb.names, extractor.DefinedName{Name: "EMPTYNAME", Formula: "="})
+	h.RunXLM(context.Background(), "M", "A1")
+	var cmds []string
+	for _, e := range h.Events() {
+		if e.Type == "shell" {
+			cmds = append(cmds, e.Arguments[0].Value)
+		}
+	}
+	if strings.Join(cmds, "|") != "one|two|last" || len(h.Notes()) != 0 {
+		t.Fatalf("commands = %q, notes = %q", cmds, h.Notes())
+	}
+}
+
+func TestXLMBlankCellsBudget(t *testing.T) {
+	h := newXLMHost(map[string]string{"A1048576": `=GOTO(A1)`}, nil)
+	h.RunXLM(context.Background(), "M", "A1")
+	if n := h.Notes(); len(n) == 0 || !strings.Contains(n[len(n)-1], "budget") {
+		t.Fatalf("notes = %q", n)
+	}
+}
+
 func TestXLMBudget(t *testing.T) {
 	h := newXLMHost(map[string]string{"A1": `=GOTO(A1)`}, nil)
 	h.engine(context.Background()).max = 1000

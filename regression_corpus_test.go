@@ -54,6 +54,7 @@ var corpusShows = map[string][]string{
 	"vbs_second_stage.vbs":              {"wscript.exe stage.vbs", "script_stage"},
 	"xls_ole2link.xls":                  {"external_ole", "http://example.org/payload.hta"},
 	"xls_velvetsweatshop_xlm.xls":       {"hidden_macrosheet", "mshta http://example.org/a.hta"},
+	"xlsb_xlm_openurl.xlsb":             {"xlm_auto_open", `C:\\Test\\test.exe`, "http://example.org/1000.png"},
 }
 
 // corpusGolden is the part of a report the corpus pins. Anything timing

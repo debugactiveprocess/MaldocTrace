@@ -61,7 +61,7 @@ docker run --rm --network none -v "$PWD:/data:ro" ghcr.io/debugactiveprocess/mal
 
 | Input | What MaldocTrace looks for |
 |---|---|
-| **Word, Excel, PowerPoint** (`.doc`, `.docx`, `.docm`, `.xls`, `.xlsx`, `.xlsm`, `.pptm`, also Word XML, Flat OPC and MHT) | VBA macros (emulated, including stomped macros rebuilt from p-code and self-modifying code), Excel 4.0 macros, remote templates, DDE fields, linked and embedded OLE objects, Equation Editor exploits, lure links and QR codes. Encrypted files are opened with Excel's default password, common passwords or yours. |
+| **Word, Excel, PowerPoint** (`.doc`, `.docx`, `.docm`, `.xls`, `.xlsx`, `.xlsm`, `.xlsb`, `.pptm`, also Word XML, Flat OPC and MHT) | VBA macros (emulated, including stomped macros rebuilt from p-code and self-modifying code), Excel 4.0 macros, remote templates, DDE fields, linked and embedded OLE objects, Equation Editor exploits, lure links and QR codes. Encrypted files are opened with Excel's default password, common passwords or yours. |
 | **RTF** | Embedded objects decoded the way Word reads them, Equation Editor exploits (CVE-2017-11882, CVE-2018-0802, CVE-2018-0798), OLE packages and the files they carry. |
 | **OneNote** (`.one`) | Every embedded file (HTA, batch, script, shortcut, executable), each analysed in turn. |
 | **Scripts** (`.vbs`, `.vbe`, `.js`, `.jse`, `.hta`, `.wsf`, `.bat`) and **PowerShell commands** | VBScript and JScript emulated stage by stage (also inside `.hta` and `.wsf`, and Script Encoder files), JavaScript obfuscator.io strings resolved, batch files expanded like `cmd.exe`, PowerShell deobfuscated statically. |
