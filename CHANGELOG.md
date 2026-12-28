@@ -5,6 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+Excel binary workbooks (`.xlsb`) are now read and their Excel 4.0 macros emulated. Before, these files, also when renamed to `.xlsx`, were reported `clean` with their macro sheet unread, so update if you analyse Excel files. Of 100 `.xlsb` files from MalwareBazaar, 97 go from `clean` to `malicious`, with their download and command recovered. On 1,022 other samples no verdict changes. The JSON schema stays at 1.11.0.
+
+### Downloads
+
+| Platform | Archive |
+|---|---|
+| Windows x64 / ARM64 | `maldocTrace_1.2.0_windows_amd64.zip`, `maldocTrace_1.2.0_windows_arm64.zip` |
+| Linux x64 / ARM64 | `maldocTrace_1.2.0_linux_amd64.tar.gz`, `maldocTrace_1.2.0_linux_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `maldocTrace_1.2.0_darwin_amd64.tar.gz`, `maldocTrace_1.2.0_darwin_arm64.tar.gz` |
+
+Or install with `pip install maldoctrace` (also `pipx` / `uv tool install`), pull `ghcr.io/debugactiveprocess/maldoctrace:1.2.0`, or use the [web version](https://debugactiveprocess.github.io/MaldocTrace/).
+
+You can verify downloads against `checksums.txt` (SHA-256), or check that an archive was built by the release workflow with `gh attestation verify <archive> --repo debugactiveprocess/MaldocTrace`. The binaries are static and have no dependencies. The macOS builds are not notarized, so remove the quarantine flag before running them: `xattr -d com.apple.quarantine maldocTrace`.
+
 ### Added
 
 - **Excel binary workbooks** (`.xlsb`): sheets, cell values, defined names and Excel 4.0 macro sheets are read from their BIFF12 records, and the macros are emulated like those of `.xls` and `.xlsm`. DDE links are reported. These workbooks, also when renamed to `.xlsx`, were reported `clean` with their macro sheet unread.
@@ -526,7 +542,9 @@ You can verify downloads against `checksums.txt` (SHA-256). The binaries are sta
   - `--dump-payloads DIR` to write decoded payloads and dropped files with neutral extensions and a `manifest.json`.
 - **Robustness**: each pipeline stage recovers from panics and records them as diagnostics. The VBA pipeline and container parsers are fuzzed.
 
-[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/debugactiveprocess/MaldocTrace/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.2.0
+[1.1.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.1.0
 [1.0.1]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.0.1
 [1.0.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v1.0.0
 [0.9.0]: https://github.com/debugactiveprocess/MaldocTrace/releases/tag/v0.9.0
